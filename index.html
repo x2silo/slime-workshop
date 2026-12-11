@@ -228,7 +228,7 @@ const sfx={press:()=>wet(420+Math.random()*120,.07,.18),plop:()=>wet(1100,.05,.0
 let toastTO;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTO);toastTO=setTimeout(()=>e.classList.remove('show'),2000)}
 
 /* ---------- 슬라임 = 알갱이 + 연결(스프링) ---------- */
-let n=0,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl=0,LA,LB,L0,LR,LL,LRT;
+let n=0,hx0,hy0,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl=0,LA,LB,L0,LR,LL,LRT;
 let spc=SP,r0c=R0,PSC=1,mixSys=null,texSrc=pcv;
 function buildSlime(kind){
   const pts=[];
@@ -247,10 +247,11 @@ function buildSlime(kind){
   const A=[],B=[],L=[],lim=spc*1.8;
   for(let i=0;i<n;i++){px[i]=hx[i]=pts[i][0];py[i]=hy[i]=pts[i][1];rad[i]=r0c;
     for(let j=i+1;j<n;j++){const dx=pts[i][0]-pts[j][0];if(dx>lim||dx<-lim)continue;const d=Math.hypot(dx,pts[i][1]-pts[j][1]);if(d<lim){A.push(i);B.push(j);L.push(d)}}}
+  hx0=Float32Array.from(hx);hy0=Float32Array.from(hy);
   nl=A.length;LA=Uint16Array.from(A);LB=Uint16Array.from(B);L0=Float32Array.from(L);LR=Float32Array.from(L);LL=new Uint8Array(nl).fill(1);LRT=new Float32Array(nl);
 }
-function packSys(){return{n,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl,LA,LB,L0,LR,LL,LRT,parts,spc,r0c}}
-function unpackSys(o){({n,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl,LA,LB,L0,LR,LL,LRT,parts,spc,r0c}=o);PSC=1}
+function packSys(){return{n,hx0,hy0,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl,LA,LB,L0,LR,LL,LRT,parts,spc,r0c}}
+function unpackSys(o){({n,hx0,hy0,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl,LA,LB,L0,LR,LL,LRT,parts,spc,r0c}=o);PSC=1}
 function enterPlay(){
   extendTex();
   mixSys=packSys();
@@ -258,7 +259,7 @@ function enterPlay(){
   // 만든 무늬를 화면 크기로 키워서 입힘
   const t=document.createElement('canvas');t.width=W;t.height=H;t.getContext('2d').drawImage(pcv,CX-R,CY-R,R*2,R*2,0,0,W,H);texSrc=t;texDirty=true;
   // 파츠도 화면 전체에 퍼뜨림
-  const src=mixSys.parts,per=Math.max(1,Math.min(5,Math.floor(700/Math.max(1,src.length))));parts=[];
+  const src=mixSys.parts,per=Math.max(1,Math.min(2,Math.floor(300/Math.max(1,src.length))));parts=[];
   for(const p0 of src)for(let c=0;c<per;c++)parts.push(mkPartAt(p0.sp,Math.random()*W,Math.random()*H));
   D.fill(0)}
 function leavePlay(){
@@ -267,8 +268,8 @@ function leavePlay(){
 let breaks=0;
 function physics(h){
   const st=cur.stiff,b=BASE(),g=gfun(st),mixm=mode==='mix';
-  const kL=110+st*260;
-  const damp=Math.exp(-(mixm?9:4.5+st*6+(b.m==='cloud'?2:0))*h);
+  const kL=mixm?110+st*260:70+st*150;
+  const damp=Math.exp(-(mixm?9:42+st*28+(b.m==='cloud'?10:0))*h)   // 만지기: 끈적하게 감쇠해서 튕기지 않음;
   const homeK=mixm?16:(st<.3?2.6:st<.6?1.2:.35);
   const yr=mixm?0:(st<.3?5:st<.6?2.5:.8);
   const rec=mixm?3:(st<.3?.25:.08);
@@ -279,7 +280,9 @@ function physics(h){
     if(!LL[l]){if(ratio<1.25){LL[l]=1}else{LRT[l]=0;continue}}
     if(ratio>br){LL[l]=0;LRT[l]=0;breaks++;continue}
     LRT[l]=ratio;
-    const f=(len-LR[l])*kL/len;fx[a]+=f*dx;fy[a]+=f*dy;fx[c]-=f*dx;fy[c]-=f*dy;
+    let fs=(len-LR[l])*kL;const fl=kL*spc;if(fs>fl*1.6)fs=fl*1.6;else if(fs<-fl*.5)fs=-fl*.5;   // 한 연결이 내는 힘에 상한
+    const f=fs/len;fx[a]+=f*dx;fy[a]+=f*dy;fx[c]-=f*dx;fy[c]-=f*dy;
+    if(len<LR[l]*.55)LR[l]+=(len*1.1-LR[l])*Math.min(1,12*h);
     if(len>LR[l]*1.15)LR[l]+=(len-LR[l])*yr*h;else if(len<LR[l]*.85)LR[l]+=(len-LR[l])*yr*.5*h;
     LR[l]+=(L0[l]-LR[l])*rec*h;
     rat[a]+=ratio;cnt[a]++;rat[c]+=ratio;cnt[c]++}
@@ -287,7 +290,7 @@ function physics(h){
   for(let i=0;i<n;i++){
     if(pin[i]>=0)continue;
     fx[i]+=(hx[i]-px[i])*homeK;fy[i]+=(hy[i]-py[i])*homeK;
-    let vxi=(vx[i]+fx[i]*h)*damp,vyi=(vy[i]+fy[i]*h)*damp;const sp=Math.hypot(vxi,vyi);if(sp>700){vxi*=700/sp;vyi*=700/sp}
+    let vxi=(vx[i]+fx[i]*h)*damp,vyi=(vy[i]+fy[i]*h)*damp;const sp=Math.hypot(vxi,vyi);if(sp>360){vxi*=360/sp;vyi*=360/sp}else if(sp<40){vxi*=.88;vyi*=.88}   // 느려지면 바로 멈추게(계속 흔들리지 않도록)
     vx[i]=vxi;vy[i]=vyi;px[i]+=vxi*h;py[i]+=vyi*h}
   // 서로 겹치지 않게
   const rm=spc*.78,r2=rm*rm;
@@ -339,7 +342,7 @@ function addParts(id){
 function reattach(p){const x=px[p.k]+p.ox,y=py[p.k]+p.oy,k=nearest(x,y);p.k=k;p.ox=x-px[k];p.oy=y-py[k]}
 function drawPart(c,p,x,y,tm){
   const sp=p.sp,k=sp.kind,o=sp.o,col=p.col||`hsl(${(p.ph*360+tm*50)%360},90%,70%)`;
-  c.save();c.translate(x,y);c.scale(PSC,PSC);c.rotate(p.rot);c.lineWidth=1;c.fillStyle=col;c.strokeStyle=col;
+  c.save();c.translate(x,y);{const ps=PSC>1?1.25:1;c.scale(ps,ps)}c.rotate(p.rot);c.lineWidth=1;c.fillStyle=col;c.strokeStyle=col;
   if(k==='spark'){c.globalAlpha=.55+.45*Math.sin(tm*4+p.ph*20);star4(c,0,0,p.s)}
   else if(k==='bead'){c.beginPath();c.arc(0,0,p.s,0,7);if(o.clear){c.fillStyle='rgba(235,248,255,.5)';c.fill();c.strokeStyle='rgba(255,255,255,.95)';c.stroke()}else c.fill();c.fillStyle='rgba(255,255,255,.7)';c.beginPath();c.arc(-p.s*.3,-p.s*.3,p.s*.3,0,7);c.fill()}
   else if(k==='foam'){c.beginPath();c.arc(0,0,p.s,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.12)';c.stroke()}
@@ -383,12 +386,19 @@ cv.addEventListener('pointermove',e=>{
   const[x,y]=pos(e);hover.x=x;hover.y=y;hover.on=e.pointerType==='mouse';
   const f=fingers.get(e.pointerId);if(!f)return;
   f.vx=x-f.x;f.vy=y-f.y;
+  if(f.state==='grab'&&mode==='play')followHand(f,x-f.x,y-f.y);
   if(f.state==='stir')mixDrag(f.x,f.y,x,y);
   f.x=x;f.y=y;f.moved=Math.max(f.moved,Math.hypot(x-f.sx,y-f.sy));
   if(mode==='play'&&(f.state==='press'&&f.moved>9||f.state==='idle'&&f.moved>2))startGrab(f)});
+function followHand(f,dx,dy){
+  const FR=150*PSC/1.7;   // 손 주변 이 정도 범위의 슬라임이 같이 따라옴
+  for(let i=0;i<n;i++){
+    const ddx=px[i]-f.x,ddy=py[i]-f.y,w=Math.exp(-(ddx*ddx+ddy*ddy)/(FR*FR));if(w<.02)continue;
+    const em=Math.min(1,Math.min(hx[i],hy[i],W-hx[i],H-hy[i])/70);   // 화면 가장자리는 붙잡아 둠(빈 곳이 안 생기게)
+    hx[i]+=dx*w*.92*em;hy[i]+=dy*w*.92*em}}
 function endF(e){
   const f=fingers.get(e.pointerId);if(!f)return;
-  if(f.grab){for(const q of f.grab){pin[q.i]=-1;vx[q.i]=f.vx*20;vy[q.i]=f.vy*20}}
+  if(f.grab){for(const q of f.grab){pin[q.i]=-1;vx[q.i]=f.vx*4;vy[q.i]=f.vy*4}}
 
   fingers.delete(e.pointerId);if(mode==='mix')refreshAvg()}
 cv.addEventListener('pointerup',endF);cv.addEventListener('pointercancel',endF);
@@ -416,7 +426,7 @@ function update(dt){
   // 손가락 상태
   for(const f of fingers.values()){
     if(f.state==='press'){f.depth=Math.min(1,f.depth+dt*3.5);stamp(f.x,f.y,f.rf*(.9+.35*f.depth),f.depth)}
-    if(f.state==='grab'){f.gt+=dt;for(const q of f.grab){const k=1-(1-.45)*Math.min(1,f.gt*1.6);q.ox=q.o0x*k;q.oy=q.o0y*k}}}
+    if(f.state==='grab'){f.gt+=dt;for(const q of f.grab){const k=1-(1-.8)*Math.min(1,f.gt*1.6);q.ox=q.o0x*k;q.oy=q.o0y*k}}}
   // 물리
   breaks=0;let rem=Math.min(dt,.05);
   while(rem>0){const s=Math.min(1/80,rem);physics(s);rem-=s}
@@ -425,6 +435,7 @@ function update(dt){
   if(pulling){crkCd-=dt;let mr=1;for(let l=0;l<nl;l++)if(LRT[l]>mr)mr=LRT[l];if(mr>1.5&&crkCd<=0){crkCd=.09}}
   // 반지름 (늘어나면 가늘게)
   for(let i=0;i<n;i++){const a=cnt[i]?rat[i]/cnt[i]:1;rad[i]=cnt[i]?r0c/Math.max(1,Math.pow(a,.9)):r0c*.6}
+  if(mode==='play'&&resetT<=0&&hx0){const rt=(cur.stiff<.3?.12:cur.stiff<.6?.05:.015)*dt;for(let i=0;i<n;i++){hx[i]+=(hx0[i]-hx[i])*rt;hy[i]+=(hy0[i]-hy[i])*rt}}
   // 리셋 애니메이션
   if(resetT>0){resetT-=dt;const k=Math.min(1,dt*9);
     for(let i=0;i<n;i++){px[i]+=(hx[i]-px[i])*k;py[i]+=(hy[i]-py[i])*k;vx[i]*=.5;vy[i]*=.5}
@@ -602,7 +613,7 @@ function setMode(m){
   $('#hint').textContent=m==='mix'?'드래그해서 주걱으로 저어요. 색·파츠·활성제는 오른쪽에서 넣어요.':'눌러서 자국을 남기고, 잡아당겨 늘려 보세요. 폰에서는 손가락으로 직접 만져요.'}
 function smoothReset(){
   if(mode!=='play'){toast('만지기 화면에서 쓰는 버튼이에요');return}
-  fingers.forEach(f=>{if(f.grab)for(const q of f.grab)pin[q.i]=-1});fingers.clear();resetT=.55;sfx.reset();toast('매끈하게 펴졌어요')}
+  fingers.forEach(f=>{if(f.grab)for(const q of f.grab)pin[q.i]=-1});fingers.clear();if(hx0){hx.set(hx0);hy.set(hy0)}resetT=.55;sfx.reset();toast('매끈하게 펴졌어요')}
 function newBowl(){
   bowlId++;mixSys=null;texSrc=pcv;buildSlime();cur.stiff=0;cur.mix=0;parts=[];drops=[];D.fill(0);fingers.clear();resetPcv()}
 function doRestart(){
