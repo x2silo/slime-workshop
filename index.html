@@ -206,12 +206,14 @@ const gfun=s=>s<.55?1.1-.4*s:.88-(s-.55)/.45*.73;
 /* ---------- 소리 : 저음 없이 말랑한 마찰음만 ---------- */
 let AC=null,NB=null;
 function ac(){AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();if(!NB){NB=AC.createBuffer(1,AC.sampleRate*.5,AC.sampleRate);const d=NB.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.4+(Math.random()*2-1)*.6;d[i]=l}}return AC}
+let lastWet=0;
 function wet(f=520,vol=.08,dur=.14){
-  if(S.mute)return;try{const a=ac(),s=a.createBufferSource();s.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=2.4;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=320;const g=a.createGain(),n=a.currentTime;
+  const nw=performance.now();if(S.mute||nw-lastWet<260)return;lastWet=nw;   // 짧은 간격으로 연달아 나는 '다가닥' 소리 방지
+  try{const a=ac(),s=a.createBufferSource();s.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=2.4;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=320;const g=a.createGain(),n=a.currentTime;
     bp.frequency.setValueAtTime(f,n);bp.frequency.exponentialRampToValueAtTime(f*1.8,n+dur);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(vol,n+.015);g.gain.exponentialRampToValueAtTime(.0001,n+dur);
     s.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s.start(n,Math.random()*.2,dur+.02)}catch(e){}}
 function tick(f=1500,v=.04){if(S.mute)return;try{const a=ac(),o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type='sine';o.frequency.setValueAtTime(f,n);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+.06);o.connect(g).connect(a.destination);o.start(n);o.stop(n+.07)}catch(e){}}
-const sfx={press:()=>wet(420+Math.random()*140,.1,.16),plop:()=>wet(1100,.05,.08),coin:()=>{tick(1800);setTimeout(()=>tick(2300),70)},no:()=>wet(500,.03,.05),snap:()=>wet(1500,.1,.07),pop:()=>tick(1600,.03),reset:()=>wet(640,.07,.3)};
+const sfx={press:()=>wet(420+Math.random()*120,.07,.18),plop:()=>wet(1100,.05,.08),coin:()=>{tick(1800);setTimeout(()=>tick(2300),70)},no:()=>wet(500,.03,.05),snap:()=>wet(1500,.1,.07),pop:()=>tick(1600,.03),reset:()=>wet(640,.07,.3)};
 let toastTO;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTO);toastTO=setTimeout(()=>e.classList.remove('show'),2000)}
 
 /* ---------- 슬라임 = 알갱이 + 연결(스프링) ---------- */
@@ -334,7 +336,7 @@ function startGrab(f){
   const rg=f.touch?26:22,list=[];
   for(let i=0;i<n;i++){if(pin[i]>=0)continue;const dx=px[i]-f.x,dy=py[i]-f.y;if(dx*dx+dy*dy<rg*rg)list.push({i,ox:dx,oy:dy,o0x:dx,o0y:dy})}
   if(!list.length){f.state='idle';return}
-  for(const q of list)pin[q.i]=f.id;f.grab=list;f.state='grab';f.gt=0;wet(700,.05,.1)}
+  for(const q of list)pin[q.i]=f.id;f.grab=list;f.state='grab';f.gt=0}
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const[x,y]=pos(e),touch=e.pointerType==='touch';
@@ -352,8 +354,8 @@ cv.addEventListener('pointermove',e=>{
   if(mode==='play'&&(f.state==='press'&&f.moved>9||f.state==='idle'&&f.moved>2))startGrab(f)});
 function endF(e){
   const f=fingers.get(e.pointerId);if(!f)return;
-  if(f.grab){for(const q of f.grab){pin[q.i]=-1;vx[q.i]=f.vx*20;vy[q.i]=f.vy*20}if(f.gt>.15)wet(560,.05,.14)}
-  else if(f.state==='press')wet(520,.04,.1);
+  if(f.grab){for(const q of f.grab){pin[q.i]=-1;vx[q.i]=f.vx*20;vy[q.i]=f.vy*20}}
+
   fingers.delete(e.pointerId);if(mode==='mix')refreshAvg()}
 cv.addEventListener('pointerup',endF);cv.addEventListener('pointercancel',endF);
 cv.addEventListener('pointerleave',()=>hover.on=false);
@@ -371,7 +373,7 @@ function mixDrag(x0,y0,x1,y1){
   for(let i=0;i<n;i++){const d=Math.hypot(px[i]-x1,py[i]-y1);if(d<46&&pin[i]<0){const k=(1-d/46)*.35;px[i]+=dx*k;py[i]+=dy*k}}
   for(const p of parts){if(p.h>0)continue;const X=px[p.k]+p.ox,Y=py[p.k]+p.oy,d=Math.hypot(X-x1,Y-y1);if(d<70){const k=(1-d/70)*.5;p.ox+=dx*k;p.oy+=dy*k;p.rot+=dx*.01;if(Math.hypot(p.ox,p.oy)>16)reattach(p)}}
   cur.mix=Math.min(1,cur.mix+dist/4500);
-  mixSnd-=dist;if(mixSnd<=0){mixSnd=46;wet(500+Math.random()*250,.035,.1)}}
+  mixSnd-=dist;if(mixSnd<=0){mixSnd=160;wet(500+Math.random()*200,.03,.12)}}
 let mixSnd=0,snapCd=0,crkCd=0;
 
 /* ---------- 업데이트 ---------- */
@@ -386,7 +388,7 @@ function update(dt){
   while(rem>0){const s=Math.min(1/80,rem);physics(s);rem-=s}
   let pulling=false;for(const f of fingers.values())if(f.state==='grab')pulling=true;
   if(breaks&&pulling&&snapCd<=0){sfx.snap();snapCd=.25}snapCd-=dt;
-  if(pulling){crkCd-=dt;let mr=1;for(let l=0;l<nl;l++)if(LRT[l]>mr)mr=LRT[l];if(mr>1.5&&crkCd<=0){wet(800+mr*120,.025,.06);crkCd=.09}}
+  if(pulling){crkCd-=dt;let mr=1;for(let l=0;l<nl;l++)if(LRT[l]>mr)mr=LRT[l];if(mr>1.5&&crkCd<=0){crkCd=.09}}
   // 반지름 (늘어나면 가늘게)
   for(let i=0;i<n;i++){const a=cnt[i]?rat[i]/cnt[i]:1;rad[i]=cnt[i]?R0/Math.max(1,Math.pow(a,.9)):R0*.6}
   // 리셋 애니메이션
@@ -405,7 +407,7 @@ function update(dt){
       if(d.kind==='pig'){paintDrop(d.x,d.ty,d.col);refreshAvg()}
       else if(d.kind==='act'){cur.stiff=Math.min(1,cur.stiff+.1);toast('활성제 · 점도 '+stiffLabel())}
       else{cur.stiff=Math.max(0,cur.stiff-.1);toast('로션 · 점도 '+stiffLabel())}}}
-  for(const p of parts)if(p.h>0){p.vh+=1800*dt;p.h-=p.vh*dt;if(p.h<=0){p.h=0;if(Math.random()<.12)wet(1300,.02,.04)}}
+  for(const p of parts)if(p.h>0){p.vh+=1800*dt;p.h-=p.vh*dt;if(p.h<=0){p.h=0;}}
   $('#coin').textContent=S.coins;$('#bs').style.width=(st*100)+'%';$('#sl').textContent=stiffLabel();$('#bm').style.width=(cur.mix*100)+'%';
   const g=$('#gauge');if(g)g.style.left=(st*100)+'%';
   const oe=$('#ord');if(order){oe.style.display='flex';const tx_=`${order.who} 님 · ${order.cn}${order.ad?' · '+order.ad.name:''} · ${order.st[2]}`;if(oe.textContent!==tx_)oe.textContent=tx_}else oe.style.display='none'}
