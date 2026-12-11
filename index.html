@@ -186,6 +186,8 @@ ADDINS.forEach(a=>{if(!a.price)a.price=(a.kind==='foam'||a.kind==='stick')?5:3})
 const EMO={과일:['🍓','🍒','🍋','🍑','🍇'],동물:['🐱','🐰','🦄','🐻','🐼'],바다:['🐚','🦀','⭐','🐙','🐠'],간식:['🍩','🍪','🧁','🍭','🍰'],꽃:['🌸','🌼','🌷','🌹','🌻'],곤충:['🦋','🐞','🐝','🐛','🪲'],날씨:['☀️','🌈','☁️','⚡','❄️'],병아리:['🐣','🐥','🐤','🐔','🥚'],이모티콘:['😀','😎','🥰','😜','🤩'],음식:['🍕','🍔','🍟','🌭','🍙'],음악:['🎵','🎸','🎹','🥁','🎤'],스포츠:['⚽','🏀','🎾','🏈','🏐'],할로윈:['🎃','👻','🦇','🕷️','🍬'],크리스마스:['🎄','⛄','🎁','🔔','⭐'],탈것:['🚗','🚀','✈️','🚲','🚂'],우주:['🪐','🌙','⭐','☄️','🛸'],공룡:['🦖','🦕','🥚','🌿','🦴'],판타지:['🦄','🐉','🧚','🔮','🪄'],보석:['💎','👑','💍','🏆','💰']};
 const EMP={과일:40,동물:60,바다:60,간식:50,꽃:45,곤충:50,날씨:50,병아리:50,이모티콘:70,음식:60,음악:60,스포츠:60,할로윈:70,크리스마스:70,탈것:80,우주:80,공룡:90,판타지:120,보석:150};
 Object.keys(EMO).forEach(k=>P('참 (캐릭터)',k+'참','emoji',EMO[k],6,EMP[k],{set:EMO[k]}));
+[['홀로그램 진주','flow',90],['진주빛 진주','pearl',80],['오로라 진주','aurora',110],['오팔 진주','opal',130],['비눗방울 진주','bubble',120],['무지개 진주','bands',150],['프리즘 진주','prism',170]].forEach(([n_,st_,pr_])=>P('홀로그램 진주',n_,'hpearl',['#ffffff'],10,pr_,{style:st_}));
+(()=>{const hp=ADDINS.filter(a=>a.g==='홀로그램 진주'),rest=ADDINS.filter(a=>a.g!=='홀로그램 진주');let at=-1;rest.forEach((a,i)=>{if(a.g==='진주·스팽글·색종이')at=i});ADDINS.length=0;ADDINS.push(...rest.slice(0,at+1),...hp,...rest.slice(at+1))})();
 const TABS=[['base','풀'],['color','색'],['parts','파츠'],['mix','섞기'],['order','주문'],['jar','보관함'],['set','설정']];
 const STIFF=[[.12,'질척질척'],[.3,'말랑촉촉'],[.6,'쫀득'],[.82,'단단'],[9,'딱딱']];
 const OCOL=[['빨강',[232,74,74]],['주황',[245,154,74]],['노랑',[244,207,61]],['초록',[88,200,120]],['하늘',[88,184,232]],['파랑',[63,111,224]],['보라',[154,120,230]],['분홍',[240,124,174]],['하양',[246,245,251]]];
@@ -273,7 +275,7 @@ function physics(h){
   const homeK=mixm?16:(st<.3?2.6:st<.6?1.2:.35);
   const yr=mixm?0:(st<.3?5:st<.6?2.5:.8);
   const rec=mixm?3:(st<.3?.25:.08);
-  const br=1.6+2.7*g*b.str;
+  const br=mixm?1.6+2.7*g*b.str:4.5+5*g*b.str;
   fx.fill(0);fy.fill(0);rat.fill(0);cnt.fill(0);
   for(let l=0;l<nl;l++){
     const a=LA[l],c=LB[l];let dx=px[c]-px[a],dy=py[c]-py[a];const len=Math.hypot(dx,dy)||.001,ratio=len/L0[l];
@@ -362,6 +364,24 @@ function drawPart(c,p,x,y,tm){
   else if(k==='cotton'){const g=c.createRadialGradient(0,0,0,0,0,p.s);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.beginPath();c.arc(0,0,p.s,0,7);c.fill()}
   else if(k==='shell'){c.beginPath();c.ellipse(0,0,4.5,2.4,0,0,7);c.fill()}
   else if(k==='flake'){c.beginPath();c.moveTo(-6,-2);c.lineTo(-1,-5);c.lineTo(6,-1);c.lineTo(3,5);c.lineTo(-4,4);c.closePath();c.fill();c.strokeStyle='rgba(255,255,255,.7)';c.stroke()}
+  else if(k==='hpearl'){
+    const r=8.2,st=o.style,ph=p.ph;c.rotate(-p.rot);
+    c.beginPath();c.arc(0,0,r,0,7);c.save();c.clip();
+    const base=c.createRadialGradient(-2.5,-2.5,1,0,0,r);base.addColorStop(0,'#ffffff');base.addColorStop(1,st==='bubble'?'rgba(235,248,255,.35)':'#d9d9e6');c.fillStyle=base;c.fillRect(-r,-r,r*2,r*2);
+    const ang=ph*6.283+tm*.5,gx=Math.cos(ang)*r,gy=Math.sin(ang)*r;
+    if(st==='flow'||st==='aurora'||st==='pearl'||st==='opal'){
+      const lg=c.createLinearGradient(-gx,-gy,gx,gy);
+      if(st==='flow'){const h=(ph*360+tm*40)%360;lg.addColorStop(0,`hsl(${h},90%,72%)`);lg.addColorStop(.5,`hsl(${(h+120)%360},90%,74%)`);lg.addColorStop(1,`hsl(${(h+240)%360},90%,72%)`)}
+      else if(st==='aurora'){['#7cc8f5','#f58fc2','#a98af0','#a8e063','#7ee8c8'].forEach((cc,i)=>lg.addColorStop(i/4,cc))}
+      else if(st==='pearl'){lg.addColorStop(0,'#ffe3ee');lg.addColorStop(.5,'#ece4ff');lg.addColorStop(1,'#e0f2ff')}
+      else{lg.addColorStop(0,'#bdeedd');lg.addColorStop(.35,'#f6c9e0');lg.addColorStop(.7,'#fbe7ab');lg.addColorStop(1,'#bfd0f6')}
+      c.globalAlpha=st==='pearl'?.55:st==='opal'?.7:.78;c.fillStyle=lg;c.fillRect(-r,-r,r*2,r*2);c.globalAlpha=1}
+    else if(st==='bands'){const cols=['#ff6b6b','#ffb84d','#ffe066','#69db7c','#4dabf7','#9775fa','#f783ac'];c.globalAlpha=.8;cols.forEach((cc,i)=>{c.fillStyle=cc;c.fillRect(-r,-r+i*(r*2/7),r*2,r*2/7+.4)});c.globalAlpha=1}
+    else if(st==='prism'){const cols=['#ff6b6b','#ffb84d','#ffe066','#69db7c','#4dabf7','#9775fa'];c.globalAlpha=.8;cols.forEach((cc,i)=>{c.fillStyle=cc;c.beginPath();c.moveTo(0,0);c.arc(0,0,r*1.2,i*1.0472+tm*.2,(i+1)*1.0472+tm*.2);c.closePath();c.fill()});c.globalAlpha=1}
+    c.restore();
+    if(st==='bubble'){c.lineWidth=2;['#ff9bd0','#ffe27a','#9bffd0','#9bd0ff'].forEach((cc,i)=>{c.strokeStyle=cc;c.globalAlpha=.7;c.beginPath();c.arc(0,0,r-1,i*1.57+tm*.3,i*1.57+1.57+tm*.3);c.stroke()});c.globalAlpha=1}
+    c.strokeStyle='rgba(0,0,0,.12)';c.lineWidth=.8;c.beginPath();c.arc(0,0,r,0,7);c.stroke();
+    c.fillStyle='rgba(255,255,255,.95)';c.beginPath();c.ellipse(-r*.38,-r*.42,r*.26,r*.15,-.7,0,7);c.fill();c.globalAlpha=.5;c.beginPath();c.arc(r*.4,r*.4,r*.1,0,7);c.fill();c.globalAlpha=1}
   else if(k==='emoji'){c.rotate(-p.rot);c.font='26px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(p.ch,0,0)}
   c.restore()}
 function star4(c,x,y,s){c.beginPath();c.moveTo(x,y-s);c.lineTo(x+s*.3,y-s*.3);c.lineTo(x+s,y);c.lineTo(x+s*.3,y+s*.3);c.lineTo(x,y+s);c.lineTo(x-s*.3,y+s*.3);c.lineTo(x-s,y);c.lineTo(x-s*.3,y-s*.3);c.closePath();c.fill()}
@@ -370,7 +390,7 @@ function star4(c,x,y,s){c.beginPath();c.moveTo(x,y-s);c.lineTo(x+s*.3,y-s*.3);c.
 function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
 function onSlime(x,y,m=8){for(let i=0;i<n;i++){const r=rad[i]+m;if((px[i]-x)**2+(py[i]-y)**2<r*r)return true}return false}
 function startGrab(f){
-  const rg=(f.touch?26:22)*PSC,list=[];
+  const rg=Math.max((f.touch?26:22)*PSC,spc*2.3),list=[];
   for(let i=0;i<n;i++){if(pin[i]>=0)continue;const dx=px[i]-f.x,dy=py[i]-f.y;if(dx*dx+dy*dy<rg*rg)list.push({i,ox:dx,oy:dy,o0x:dx,o0y:dy})}
   if(!list.length){f.state='idle';return}
   for(const q of list)pin[q.i]=f.id;f.grab=list;f.state='grab';f.gt=0}
@@ -395,7 +415,8 @@ function followHand(f,dx,dy){
   for(let i=0;i<n;i++){
     const ddx=px[i]-f.x,ddy=py[i]-f.y,w=Math.exp(-(ddx*ddx+ddy*ddy)/(FR*FR));if(w<.02)continue;
     const em=Math.min(1,Math.min(hx[i],hy[i],W-hx[i],H-hy[i])/70);   // 화면 가장자리는 붙잡아 둠(빈 곳이 안 생기게)
-    hx[i]+=dx*w*.92*em;hy[i]+=dy*w*.92*em}}
+    hx[i]+=dx*w*.92*em;hy[i]+=dy*w*.92*em;
+    if(pin[i]<0){px[i]+=dx*w*.5*em;py[i]+=dy*w*.5*em}}}
 function endF(e){
   const f=fingers.get(e.pointerId);if(!f)return;
   if(f.grab){for(const q of f.grab){pin[q.i]=-1;vx[q.i]=f.vx*4;vy[q.i]=f.vy*4}}
