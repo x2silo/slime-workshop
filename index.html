@@ -308,7 +308,7 @@ function refreshAvg(){
   for(let y=0;y<R*2;y+=3)for(let x=0;x<R*2;x+=3){const dx=x-R,dy=y-R;if(dx*dx+dy*dy<(R*.9)**2){const i=(y*R*2+x)*4;tot++;wr+=d[i];wg+=d[i+1];wb+=d[i+2];wc++;
     const diff=Math.abs(d[i]-246)+Math.abs(d[i+1]-245)+Math.abs(d[i+2]-251);if(diff>36){r+=d[i];g+=d[i+1];b+=d[i+2];c++}}}
   avg=c>tot*.02?{r:r/c,g:g/c,b:b/c}:{r:wr/wc,g:wg/wc,b:wb/wc};avgCss=`rgb(${avg.r|0},${avg.g|0},${avg.b|0})`}
-function paintDrop(x,y,col,r=72){const g=pctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(.7,col);g.addColorStop(1,col+'00');pctx.fillStyle=g;pctx.beginPath();pctx.arc(x,y,r,0,7);pctx.fill();texDirty=true}
+function paintDrop(x,y,col,r=72){const g=pctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(.7,col);g.addColorStop(1,col+'00');pctx.fillStyle=g;pctx.beginPath();pctx.arc(x,y,r,0,7);pctx.fill();texDirty=true;texTick++}
 function dropPig(col){drops.push({x:CX+(Math.random()-.5)*140,ty:CY+(Math.random()-.5)*120,y:-20,vy:0,kind:'pig',col})}
 function dropLiquid(kind){drops.push({x:CX+(Math.random()-.5)*80,ty:CY+(Math.random()-.5)*60,y:-20,vy:0,kind})}
 function rr_(a,b){return a+Math.random()*(b-a)}
@@ -390,7 +390,7 @@ function mixDrag(x0,y0,x1,y1){
   let r=0,g=0,b=0;for(let i=0;i<c.length;i+=4){r+=c[i];g+=c[i+1];b+=c[i+2]}const m=c.length/4;r=r/m|0;g=g/m|0;b=b/m|0;
   const steps=Math.max(1,Math.ceil(dist/8));
   for(let s=1;s<=steps;s++){const q=s/steps,x=x0+(x1-x0)*q,y=y0+(y1-y0)*q;const gr=pctx.createRadialGradient(x,y,0,x,y,30);gr.addColorStop(0,`rgba(${r},${g},${b},.6)`);gr.addColorStop(1,`rgba(${r},${g},${b},0)`);pctx.fillStyle=gr;pctx.beginPath();pctx.arc(x,y,30,0,7);pctx.fill()}
-  pctx.globalAlpha=Math.min(.1,dist*.0015);pctx.fillStyle=avgCss;pctx.fillRect(0,0,W,H);pctx.globalAlpha=1;texDirty=true;
+  pctx.globalAlpha=Math.min(.1,dist*.0015);pctx.fillStyle=avgCss;pctx.fillRect(0,0,W,H);pctx.globalAlpha=1;texDirty=true;texTick++;
   if(++mixEvt%25===0)refreshAvg();
   const dx=x1-x0,dy=y1-y0;
   for(let i=0;i<n;i++){const d=Math.hypot(px[i]-x1,py[i]-y1);if(d<46&&pin[i]<0){const k=(1-d/46)*.35;px[i]+=dx*k;py[i]+=dy*k}}
@@ -678,7 +678,25 @@ attLabel();if(!CANSAVE)setTimeout(()=>toast('저장이 안 되는 화면이에�
 $('#bSet').onclick=()=>{tab='set';renderTabs();renderPanel()};
 $('#bReset').onclick=smoothReset;$('#bRedo').onclick=restart;
 
-loadOrder();newBowl();setMode('mix');renderTabs();renderPanel();
+/* ---------- 만들던 슬라임 저장 / 복원 (새로고침해도 그대로) ---------- */
+let texTick=0,lastSig='';
+function saveWork(force){
+  const mp=mixSys?mixSys.parts:parts,ar=mixSys?mixSys:{px,py};
+  const sig=[cur.base,cur.stiff.toFixed(3),cur.mix.toFixed(3),cur.pig,mp.length,texTick,mode,$('#name').value].join('|');
+  if(!force&&sig===lastSig)return;lastSig=sig;
+  const t=document.createElement('canvas');t.width=HW;t.height=HH;t.getContext('2d').drawImage(pcv,0,0,HW,HH);
+  S.work={cur:{base:cur.base,stiff:cur.stiff,mix:cur.mix,pig:cur.pig},mode,name:$('#name').value,tex:t.toDataURL('image/jpeg',.88),
+    parts:mp.map(p=>({id:p.sp.id,x:Math.round(ar.px[p.k]+p.ox),y:Math.round(ar.py[p.k]+p.oy),c:p.col,r:+p.rot.toFixed(2),f:+p.ph.toFixed(2),s:+p.s.toFixed(1),h:p.ch||null}))};
+  saveS()}
+function restoreWork(){
+  const w=S.work;if(!w)return;
+  Object.assign(cur,w.cur);if(w.name)$('#name').value=w.name;
+  for(const q of w.parts||[]){const sp=ADDINS.find(a=>a.id===q.id);if(!sp)continue;const p=mkPartAt(sp,q.x,q.y,true);p.col=q.c;p.rot=q.r;p.ph=q.f;p.s=q.s;if(q.h)p.ch=q.h;parts.push(p)}
+  const im=new Image();im.onload=()=>{pctx.drawImage(im,0,0,W,H);texDirty=true;refreshAvg();if(w.mode==='play')setMode('play')};im.src=w.tex}
+setInterval(()=>saveWork(),2000);
+addEventListener('pagehide',()=>saveWork(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWork(true)});
+
+loadOrder();newBowl();restoreWork();setMode('mix');renderTabs();renderPanel();
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
