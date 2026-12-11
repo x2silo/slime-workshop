@@ -58,7 +58,7 @@ h3:first-child{margin-top:2px}
 .order small{color:var(--mute)}
 .jars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .jar{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;padding:5px;text-align:center;font-size:12px;font-weight:600}
-.jar img{width:100%;border-radius:7px;display:block}
+.jar canvas{width:100%;display:block}
 .jar button{position:absolute;right:3px;top:3px;border:none;background:#fffd;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:10px}
 .rg{height:8px;border-radius:5px;background:linear-gradient(90deg,#9ed6ee,#9bd49a 40%,#f0cf62 65%,#e0715a);position:relative;margin:12px 0 4px}
 .rg i{position:absolute;top:-4px;width:4px;height:16px;background:var(--ink);border-radius:2px;transform:translateX(-2px);transition:left .2s}
@@ -631,9 +631,9 @@ function renderPanel(){
     const sb=d.querySelector('#snd');sb.textContent=S.mute?'소리 켜기':'소리 끄기';sb.onclick=()=>{S.mute=!S.mute;muteLabel();saveS();renderPanel()};
     o.appendChild(d)}
   if(tab==='jar'){
-    const d=el('div','','<h3>내 슬라임 보관함</h3><button class="btn wide" id="sv">지금 슬라임 병에 담기</button><div class="jars"></div><p class="note">최대 12개까지 보관할 수 있어요.</p>');
+    const d=el('div','','<h3>내 슬라임 보관함</h3><button class="btn wide" id="sv">지금 슬라임 전구에 담기</button><div class="jars"></div><p class="note">최대 12개까지 보관할 수 있어요.</p>');
     const g=d.querySelector('.jars');
-    S.jars.forEach((j,i)=>{const e=el('div','jar',`<img src="${j.img}"><div>${j.n}</div>`);const x=el('button','','✕');x.onclick=()=>{S.jars.splice(i,1);saveS();renderPanel()};e.appendChild(x);g.appendChild(e)});
+    S.jars.forEach((j,i)=>{const e=el('div','jar',`<canvas width="160" height="200"></canvas><div>${j.n}</div>`);const im=new Image();im.onload=()=>drawBulb(e.querySelector('canvas'),im);im.src=j.img;const x=el('button','','✕');x.onclick=()=>{S.jars.splice(i,1);saveS();renderPanel()};e.appendChild(x);g.appendChild(e)});
     o.appendChild(d);d.querySelector('#sv').onclick=saveJar}
 }
 
@@ -658,11 +658,32 @@ function submitOrder(){
   order=null;saveOrder();newBowl();setMode('mix');renderPanel()}
 
 /* ---------- 보관함 / 기타 ---------- */
+/* 전구 모양 병 */
+function drawBulb(cvs,img){
+  const c=cvs.getContext('2d');c.clearRect(0,0,160,200);
+  const glass=()=>{c.beginPath();c.moveTo(60,152);c.bezierCurveTo(60,141,50,135,43.9,128.1);c.arc(80,78,62,2.2,0.94,false);c.bezierCurveTo(110,135,100,141,100,152);c.closePath()};
+  // 유리 안쪽
+  c.save();glass();c.clip();
+  const bg=c.createLinearGradient(0,16,0,150);bg.addColorStop(0,'#fffdf2');bg.addColorStop(1,'#efe7cf');c.fillStyle=bg;c.fillRect(0,0,160,160);
+  c.drawImage(img,16,14,128,128);
+  const hl=c.createRadialGradient(56,48,2,56,48,70);hl.addColorStop(0,'rgba(255,255,255,.35)');hl.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=hl;c.fillRect(0,0,160,160);
+  c.restore();
+  // 유리 테두리 + 반짝임
+  glass();c.lineWidth=4;c.strokeStyle='rgba(60,50,40,.28)';c.stroke();c.lineWidth=2.2;c.strokeStyle='rgba(255,255,255,.9)';c.stroke();
+  c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=5;c.lineCap='round';c.beginPath();c.arc(80,78,50,3.6,4.3);c.stroke();
+  c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(40,72,3.2,0,7);c.fill();
+  // 필라멘트 느낌의 작은 지지대는 생략하고 소켓(나사 부분)
+  const mg=c.createLinearGradient(56,0,104,0);mg.addColorStop(0,'#9aa1ad');mg.addColorStop(.35,'#eef1f6');mg.addColorStop(.7,'#b4bbc7');mg.addColorStop(1,'#7e8693');
+  c.fillStyle=mg;c.beginPath();c.roundRect(58,150,44,14,3);c.fill();
+  c.beginPath();c.roundRect(60,164,40,14,3);c.fill();
+  c.strokeStyle='rgba(60,60,70,.45)';c.lineWidth=1.6;for(const y of[157,171]){c.beginPath();c.moveTo(60,y);c.lineTo(100,y);c.stroke()}
+  c.fillStyle='#4a4a55';c.beginPath();c.moveTo(66,178);c.lineTo(94,178);c.lineTo(88,188);c.lineTo(72,188);c.closePath();c.fill();
+  c.fillStyle='#d8dde6';c.beginPath();c.arc(80,184,3,0,7);c.fill()}
 function saveJar(){
   if(S.jars.length>=12){toast('보관함이 가득 찼어요 (최대 12개)');sfx.no();return}
   const m=mode;mode='play';draw();mode=m;
   const o=document.createElement('canvas');o.width=o.height=160;const c=o.getContext('2d');c.drawImage(cv,CX-R-40,CY-R-40,(R+40)*2,(R+40)*2,0,0,160,160);
-  S.jars.push({n:$('#name').value||'내 슬라임',img:o.toDataURL('image/jpeg',.85)});saveS();toast('보관함에 담았어요');sfx.coin();renderPanel()}
+  S.jars.push({n:$('#name').value||'내 슬라임',img:o.toDataURL('image/jpeg',.85)});saveS();toast('전구에 담았어요');sfx.coin();renderPanel()}
 $('#snap').onclick=()=>{draw();cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=($('#name').value||'slime')+'.png';a.click();toast('사진을 저장했어요')})};
 function muteLabel(){$('#mute').textContent=S.mute?'소리 꺼짐':'소리'}
 $('#mute').onclick=()=>{S.mute=!S.mute;muteLabel();saveS()};muteLabel();
