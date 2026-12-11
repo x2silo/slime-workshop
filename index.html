@@ -658,27 +658,30 @@ function submitOrder(){
   order=null;saveOrder();newBowl();setMode('mix');renderPanel()}
 
 /* ---------- 보관함 / 기타 ---------- */
-/* 전구 모양 병 */
+/* 전구 모양 병 (거꾸로: 소켓이 위, 둥근 유리가 아래) */
 function drawBulb(cvs,img){
-  const c=cvs.getContext('2d');c.clearRect(0,0,160,200);
+  const c=cvs.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,160,200);
+  const flip=()=>{c.translate(0,200);c.scale(1,-1)};
   const glass=()=>{c.beginPath();c.moveTo(60,152);c.bezierCurveTo(60,141,50,135,43.9,128.1);c.arc(80,78,62,2.2,0.94,false);c.bezierCurveTo(110,135,100,141,100,152);c.closePath()};
-  // 유리 안쪽
-  c.save();glass();c.clip();
-  const bg=c.createLinearGradient(0,16,0,150);bg.addColorStop(0,'#fffdf2');bg.addColorStop(1,'#efe7cf');c.fillStyle=bg;c.fillRect(0,0,160,160);
-  c.drawImage(img,16,14,128,128);
-  const hl=c.createRadialGradient(56,48,2,56,48,70);hl.addColorStop(0,'rgba(255,255,255,.35)');hl.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=hl;c.fillRect(0,0,160,160);
+  // 유리 안쪽 (슬라임 그림은 뒤집히지 않게)
+  c.save();flip();glass();c.clip();c.setTransform(1,0,0,1,0,0);
+  const bg=c.createLinearGradient(0,60,0,190);bg.addColorStop(0,'#efe7cf');bg.addColorStop(1,'#fffdf2');c.fillStyle=bg;c.fillRect(0,0,160,200);
+  c.drawImage(img,16,58,128,128);
+  const hl=c.createRadialGradient(56,100,2,56,100,70);hl.addColorStop(0,'rgba(255,255,255,.35)');hl.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=hl;c.fillRect(0,0,160,200);
   c.restore();
-  // 유리 테두리 + 반짝임
+  // 유리 테두리 + 소켓
+  c.save();flip();
   glass();c.lineWidth=4;c.strokeStyle='rgba(60,50,40,.28)';c.stroke();c.lineWidth=2.2;c.strokeStyle='rgba(255,255,255,.9)';c.stroke();
-  c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=5;c.lineCap='round';c.beginPath();c.arc(80,78,50,3.6,4.3);c.stroke();
-  c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(40,72,3.2,0,7);c.fill();
-  // 필라멘트 느낌의 작은 지지대는 생략하고 소켓(나사 부분)
   const mg=c.createLinearGradient(56,0,104,0);mg.addColorStop(0,'#9aa1ad');mg.addColorStop(.35,'#eef1f6');mg.addColorStop(.7,'#b4bbc7');mg.addColorStop(1,'#7e8693');
   c.fillStyle=mg;c.beginPath();c.roundRect(58,150,44,14,3);c.fill();
   c.beginPath();c.roundRect(60,164,40,14,3);c.fill();
   c.strokeStyle='rgba(60,60,70,.45)';c.lineWidth=1.6;for(const y of[157,171]){c.beginPath();c.moveTo(60,y);c.lineTo(100,y);c.stroke()}
   c.fillStyle='#4a4a55';c.beginPath();c.moveTo(66,178);c.lineTo(94,178);c.lineTo(88,188);c.lineTo(72,188);c.closePath();c.fill();
-  c.fillStyle='#d8dde6';c.beginPath();c.arc(80,184,3,0,7);c.fill()}
+  c.fillStyle='#d8dde6';c.beginPath();c.arc(80,184,3,0,7);c.fill();
+  c.restore();
+  // 유리 반짝임
+  c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=5;c.lineCap='round';c.beginPath();c.arc(80,122,50,3.6,4.3);c.stroke();
+  c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(40,112,3.2,0,7);c.fill()}
 function saveJar(){
   if(S.jars.length>=12){toast('보관함이 가득 찼어요 (최대 12개)');sfx.no();return}
   const m=mode;mode='play';draw();mode=m;
