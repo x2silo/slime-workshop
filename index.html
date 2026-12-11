@@ -142,6 +142,10 @@ const BASE_GROUPS=[
 const BASES=[];
 BASE_GROUPS.forEach(([g,m,list])=>list.forEach(([name,tint,str,shine,alpha,price],i)=>BASES.push({id:m+i,name,m,g,tint,tn:[parseInt(tint.slice(1,3),16),parseInt(tint.slice(3,5),16),parseInt(tint.slice(5,7),16)],str,shine,alpha,price})));
 BASES.forEach(b=>{if(!b.price&&b.id!=='clear0')b.price={white0:5,jelly0:8,butter0:8}[b.id]||5});
+const HMODE={홀로그램:'flow',진주빛:'pearl',오팔:'opal',비눗방울:'bubble',프리즘:'prism',무지개:'bands'};
+const PAL_PEARL=[[255,232,240],[236,232,255],[226,244,255],[255,244,224]],PAL_OPAL=[[178,232,216],[244,196,222],[252,228,170],[190,206,246]],RB7=[[255,92,92],[255,170,60],[255,224,70],[90,208,110],[70,160,245],[130,100,240],[240,110,170]];
+function palMix(pal,f){const L=pal.length;f=((f%1)+1)%1*L;const i0=f|0,fr=f-i0,sm=fr*fr*(3-2*fr),A=pal[i0%L],B=pal[(i0+1)%L];return[A[0]+(B[0]-A[0])*sm,A[1]+(B[1]-A[1])*sm,A[2]+(B[2]-A[2])*sm]}
+BASES.forEach(b=>{if(b.m==='holo')b.hmode=HMODE[b.name]||'flow'});
 BASES.forEach(b=>{if(b.m!=='holo')return;if(b.name==='오로라'){b.pal=[[124,200,245],[245,143,194],[169,138,240],[168,224,99],[126,232,200]];b.k2=.72}/* 하늘·분홍·보라·연두·민트 */});   // 오로라는 파스텔 색으로
 BUTTER_TEX={버터:'ridge',치즈:'fine',푸딩:'none',카스테라:'spongy',고구마:'vertical',단호박:'none',땅콩버터:'coarse',초코버터:'wave'};
 BASES.forEach(b=>{if(b.m==='butter')b.tex=BUTTER_TEX[b.name]||'none'});
@@ -524,14 +528,20 @@ function renderSlime(){
     const lam=NX*Lx+NY*Ly+NZ*Lz;let shade=1+.5*(lam-.66)+(dnx*Lx+dny*Ly)*.5;   // 자국 음영은 밝고 어두운 쪽이 상쇄되게(평균 0)
     const sx_=nx+dnx,sy_=ny+dny,sl_=1/Math.sqrt(sx_*sx_+sy_*sy_+1),SX=sx_*sl_,SY=sy_*sl_,SZ=sl_;
     let r=T[q]*(1-tk+tk*tn[0]/255),g=T[q+1]*(1-tk+tk*tn[1]/255),b=T[q+2]*(1-tk+tk*tn[2]/255);
-    if(id==='holo'){const hh=(NX*3.2+NY*2.4+x*.012+t*.25)*6.283;let ir=127+127*Math.sin(hh),ig=127+127*Math.sin(hh+2.1),ib=127+127*Math.sin(hh+4.2),k2=.45;
-      if(mat.pal){const L=mat.pal.length,f=(((NX*3.2+NY*2.4+x*.012+t*.25)/6.283)%1+1)%1*L,i0=f|0,fr=f-i0,sm=fr*fr*(3-2*fr),A0=mat.pal[i0%L],B0=mat.pal[(i0+1)%L];ir=A0[0]+(B0[0]-A0[0])*sm;ig=A0[1]+(B0[1]-A0[1])*sm;ib=A0[2]+(B0[2]-A0[2])*sm;k2=mat.k2}   // 파스텔: 흰색을 많이 섞어 부드럽게
+    if(id==='holo'){
+      const f0=(NX*3.2+NY*2.4+x*.012+t*.25)/6.283,hh=f0*6.283;let ir=127+127*Math.sin(hh),ig=127+127*Math.sin(hh+2.1),ib=127+127*Math.sin(hh+4.2),k2=.45;const hm=mat.hmode;
+      if(mat.pal){const q_=palMix(mat.pal,f0);ir=q_[0];ig=q_[1];ib=q_[2];k2=mat.k2}
+      else if(hm==='pearl'){const q_=palMix(PAL_PEARL,f0*.7);ir=q_[0];ig=q_[1];ib=q_[2];k2=.5;r+=(255-r)*.22;g+=(255-g)*.22;b+=(255-b)*.22}
+      else if(hm==='opal'){const q_=palMix(PAL_OPAL,x*.016+y*.012+Math.sin(y*.05)*.35+NX*1.4+t*.04);ir=q_[0];ig=q_[1];ib=q_[2];k2=.62;r+=(255-r)*.18;g+=(255-g)*.18;b+=(255-b)*.18}
+      else if(hm==='bubble'){k2=Math.min(.85,.05+(1-NZ)*2.6)}
+      else if(hm==='prism'){const q_=RB7[(((x+y*.6)*.03+NX*2.2)%7+7)%7|0];ir=q_[0];ig=q_[1];ib=q_[2];k2=.62}
+      else if(hm==='bands'){const q_=palMix(RB7,y/HH*1.1+NX*.35+Math.sin(x*.03)*.04);ir=q_[0];ig=q_[1];ib=q_[2];k2=.58}
       r=r*(1-k2)+ir*k2;g=g*(1-k2)+ig*k2;b=b*(1-k2)+ib*k2}
     if(id==='cloud'){r+=(255-r)*.3;g+=(255-g)*.3;b+=(255-b)*.3}
     if(id==='metal'){const e=.5+.5*(-NX*.5-NY*.8);shade=.3+1.15*e*e}
     if(id==='glow'){shade=shade*.85+.3}
     shade=shade<.72?.72:shade>1.25?1.25:shade;
-    if(id!=='metal'&&id!=='glow'&&!mat.pal){const m=(r+g+b)/3;r=m+(r-m)*1.25;g=m+(g-m)*1.25;b=m+(b-m)*1.25}
+    if(id!=='metal'&&id!=='glow'&&!mat.pal&&!(mat.hmode==='pearl'||mat.hmode==='opal'||mat.hmode==='bubble')){const m=(r+g+b)/3;r=m+(r-m)*1.25;g=m+(g-m)*1.25;b=m+(b-m)*1.25}
     let R_=r*shade,G_=g*shade,B_=b*shade;
     const hd=Math.max(0,SX*Hx+SY*Hy+SZ*Hz),sp=Math.pow(hd,52)*shine*1.15+Math.pow(hd,9)*shine*.12;
     o[q]=R_>255?255:R_;o[q+1]=G_>255?255:G_;o[q+2]=B_>255?255:B_;
@@ -598,7 +608,7 @@ function partIcon_(sp){
   return c}
 function basePv(b){
   const tc=b.tint==='#ffffff'?DEFC[b.m]:b.tint,hl='radial-gradient(circle at 32% 28%,#fff 0 9%,transparent 10%),';
-  const bg={clear:hl+`radial-gradient(circle,${tc}cc,${tc})`,white:hl+tc,jelly:hl+`radial-gradient(circle,${tc},${tc}dd)`,butter:({ridge:`repeating-linear-gradient(0deg,${tc} 0 4px,${tc}cc 4px 8px)`,fine:`repeating-linear-gradient(0deg,${tc} 0 2px,${tc}d8 2px 4px)`,coarse:`repeating-linear-gradient(0deg,${tc} 0 6px,${tc}b0 6px 12px)`,vertical:`repeating-linear-gradient(90deg,${tc} 0 4px,${tc}cc 4px 8px)`,wave:`repeating-linear-gradient(45deg,${tc} 0 4px,${tc}cc 4px 8px)`,spongy:`radial-gradient(${tc}aa 1.5px,transparent 2px) 0 0/6px 6px,${tc}`,none:`radial-gradient(circle at 32% 28%,#fff 0 9%,transparent 10%),${tc}`})[b.tex||'none'],cloud:({puff:`radial-gradient(circle at 30% 28%,#fff,${tc})`,fluff:`radial-gradient(#fffb 1px,transparent 1.7px) 0 0/5px 5px,${tc}`,bubble:`radial-gradient(circle,#fff9 0 2.4px,transparent 3px) 0 0/8px 8px,${tc}`,swell:`repeating-radial-gradient(circle at 30% 30%,${tc} 0 6px,#fffa 6px 12px)`,smooth:`radial-gradient(circle at 32% 28%,#fff 0 9%,transparent 10%),${tc}`,grain:`repeating-conic-gradient(${tc} 0 25%,${tc}bb 0 50%) 0 0/4px 4px`,swirl:`conic-gradient(${tc},#fff,${tc},#fff9,${tc})`})[b.tex||'puff'],metal:`conic-gradient(#fff,${tc},#fff,${tc}88,#fff)`,glow:`radial-gradient(circle,#fff,${tc})`,holo:b.pal?'conic-gradient(#7cc8f5,#f58fc2,#a98af0,#a8e063,#7ee8c8,#7cc8f5)':'conic-gradient(#ff9bd0,#ffe27a,#9bffd0,#9bd0ff,#d09bff,#ff9bd0)'}[b.m];
+  const bg={clear:hl+`radial-gradient(circle,${tc}cc,${tc})`,white:hl+tc,jelly:hl+`radial-gradient(circle,${tc},${tc}dd)`,butter:({ridge:`repeating-linear-gradient(0deg,${tc} 0 4px,${tc}cc 4px 8px)`,fine:`repeating-linear-gradient(0deg,${tc} 0 2px,${tc}d8 2px 4px)`,coarse:`repeating-linear-gradient(0deg,${tc} 0 6px,${tc}b0 6px 12px)`,vertical:`repeating-linear-gradient(90deg,${tc} 0 4px,${tc}cc 4px 8px)`,wave:`repeating-linear-gradient(45deg,${tc} 0 4px,${tc}cc 4px 8px)`,spongy:`radial-gradient(${tc}aa 1.5px,transparent 2px) 0 0/6px 6px,${tc}`,none:`radial-gradient(circle at 32% 28%,#fff 0 9%,transparent 10%),${tc}`})[b.tex||'none'],cloud:({puff:`radial-gradient(circle at 30% 28%,#fff,${tc})`,fluff:`radial-gradient(#fffb 1px,transparent 1.7px) 0 0/5px 5px,${tc}`,bubble:`radial-gradient(circle,#fff9 0 2.4px,transparent 3px) 0 0/8px 8px,${tc}`,swell:`repeating-radial-gradient(circle at 30% 30%,${tc} 0 6px,#fffa 6px 12px)`,smooth:`radial-gradient(circle at 32% 28%,#fff 0 9%,transparent 10%),${tc}`,grain:`repeating-conic-gradient(${tc} 0 25%,${tc}bb 0 50%) 0 0/4px 4px`,swirl:`conic-gradient(${tc},#fff,${tc},#fff9,${tc})`})[b.tex||'puff'],metal:`conic-gradient(#fff,${tc},#fff,${tc}88,#fff)`,glow:`radial-gradient(circle,#fff,${tc})`,holo:({pearl:'conic-gradient(#ffe8f0,#ece8ff,#e2f4ff,#fff4e0,#ffe8f0)',opal:'radial-gradient(circle at 30% 30%,#b2e8d8 0 22%,transparent 24%),radial-gradient(circle at 70% 60%,#f4c4de 0 20%,transparent 22%),radial-gradient(circle at 40% 78%,#fce4aa 0 18%,transparent 20%),#f2f0f8',bubble:'radial-gradient(circle,rgba(255,255,255,.12) 52%,rgba(255,150,220,.55) 72%,rgba(120,200,255,.65) 88%,rgba(255,230,120,.5))',prism:'linear-gradient(135deg,#ff5c5c 0 14%,#ffaa3c 14% 28%,#ffe046 28% 42%,#5ad06e 42% 57%,#46a0f5 57% 71%,#8264f0 71% 85%,#f06eaa 85%)',bands:'linear-gradient(180deg,#ff5c5c,#ffaa3c,#ffe046,#5ad06e,#46a0f5,#8264f0)',flow:'conic-gradient(#ff9bd0,#ffe27a,#9bffd0,#9bd0ff,#d09bff,#ff9bd0)'})[b.pal?'aurora':b.hmode]||(b.pal?'conic-gradient(#7cc8f5,#f58fc2,#a98af0,#a8e063,#7ee8c8,#7cc8f5)':'')}[b.m];
   return `<span class="pv" style="background:${bg}${b.m==='glow'?`;box-shadow:0 0 10px ${tc}`:''}"></span>`}
 let shopFilter='all';
 function shopView(o,title,items,pfx,isSel,pv,use,note){
