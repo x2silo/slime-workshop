@@ -527,7 +527,7 @@ function popBubble(b){
   for(let i=0;i<n;i++){const dx=px[i]-x,dy=py[i]-y,d=Math.hypot(dx,dy);if(d<b.br*1.7&&d>1){const k=(1-d/(b.br*1.7))*55;vx[i]+=dx/d*k;vy[i]+=dy/d*k}}
   return true}
 function popAt(x,y){   // 누른 곳에 방울이 있으면 터뜨림
-  if(BASE().hmode!=='bubble')return;let best=null,bd=9;
+  if(mode!=='play'||BASE().hmode!=='bubble')return;let best=null,bd=9;   // 만지기 화면에서만 터짐
   for(const b of bubList()){if(b.state!=='alive'&&b.state!=='grow')continue;const[bx,by]=bubPos(b,t),d=Math.hypot(x-bx,y-by)/b.br;if(d<1.08&&d<bd){bd=d;best=b}}
   if(best)popBubble(best)}
 function updateBubbles(dt){
