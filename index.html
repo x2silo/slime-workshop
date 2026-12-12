@@ -398,14 +398,14 @@ cv.addEventListener('pointerdown',e=>{
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const[x,y]=pos(e),touch=e.pointerType==='touch';
   const f={id:e.pointerId,x,y,sx:x,sy:y,px:x,py:y,vx:0,vy:0,moved:0,state:'idle',depth:0,touch,rf:(touch?24:18)*PSC,grab:null,sn:0};
-  fingers.set(e.pointerId,f);
+  fingers.set(e.pointerId,f);popAt(x,y);
   if(mode==='mix'){f.state='stir';refreshAvg()}
   else if(onSlime(x,y)){f.state='press';sfx.press()}
   else f.state='idle'});
 cv.addEventListener('pointermove',e=>{
   const[x,y]=pos(e);hover.x=x;hover.y=y;hover.on=e.pointerType==='mouse';
   const f=fingers.get(e.pointerId);if(!f)return;
-  f.vx=x-f.x;f.vy=y-f.y;
+  f.vx=x-f.x;f.vy=y-f.y;popAt(x,y);
   if(f.state==='grab'&&mode==='play')followHand(f,x-f.x,y-f.y);
   if(f.state==='stir')mixDrag(f.x,f.y,x,y);
   f.x=x;f.y=y;f.moved=Math.max(f.moved,Math.hypot(x-f.sx,y-f.sy));
@@ -444,6 +444,7 @@ let mixSnd=0,snapCd=0,crkCd=0;
 /* ---------- 업데이트 ---------- */
 function update(dt){
   t+=dt;
+  updateBubbles(dt);
   // 손가락 상태
   for(const f of fingers.values()){
     if(f.state==='press'){f.depth=Math.min(1,f.depth+dt*3.5);stamp(f.x,f.y,f.rf*(.9+.35*f.depth),f.depth)}
@@ -514,10 +515,39 @@ const bowlC=document.createElement('canvas');bowlC.width=W;bowlC.height=H;
 const BUB_MIX=[[0,-8,36],[-52,24,23],[50,20,27],[6,56,14],[-34,-54,15],[46,-50,12],[-8,-34,8],[-70,-10,9],[70,-12,10]];
 const BUB_PLAY=[[300,310,95],[125,190,52],[480,225,62],[170,480,46],[440,505,54],[300,115,36],[70,390,32],[540,390,30],[300,570,28],[210,330,22],[395,345,20],[90,90,24],[520,90,22],[40,540,20],[565,545,18]];
 const RB6=['#ff6b9a','#ffb84d','#ffe066','#69db7c','#4dabf7','#a78bfa'];
+const bubSets={mix:null,play:null};
+function bubList(){const play=PSC>1,key=play?'play':'mix';if(!bubSets[key])bubSets[key]=(play?BUB_PLAY:BUB_MIX).map(([bx,by,br],i)=>({bx,by,br,i,state:'alive',t:0,back:0,play}));return bubSets[key]}
+function bubPos(b,tm){return[(b.play?b.bx:CX+b.bx)+Math.sin(tm*.8+b.i)*3,(b.play?b.by:CY+b.by)+Math.cos(tm*.6+b.i*1.3)*3]}
+function popSound(){
+  if(S.mute)return;const nw=performance.now();if(nw-(popSound.l||0)<50)return;popSound.l=nw;
+  try{const a=ac(),s_=a.createBufferSource();s_.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.1;bp.frequency.value=2300+Math.random()*900;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=900;const g=a.createGain(),n_=a.currentTime;g.gain.setValueAtTime(.0001,n_);g.gain.exponentialRampToValueAtTime(.16,n_+.004);g.gain.exponentialRampToValueAtTime(.0001,n_+.07);s_.connect(bp).connect(hp).connect(g).connect(a.destination);s_.start(n_,Math.random()*.2,.09)}catch(e){}}
+function popBubble(b){
+  if(b.state!=='alive'&&b.state!=='grow')return false;b.state='pop';b.t=0;popSound();
+  const[x,y]=bubPos(b,t);                       // 터질 때 주변 슬라임이 살짝 출렁
+  for(let i=0;i<n;i++){const dx=px[i]-x,dy=py[i]-y,d=Math.hypot(dx,dy);if(d<b.br*1.7&&d>1){const k=(1-d/(b.br*1.7))*55;vx[i]+=dx/d*k;vy[i]+=dy/d*k}}
+  return true}
+function popAt(x,y){   // 누른 곳에 방울이 있으면 터뜨림
+  if(BASE().hmode!=='bubble')return;let best=null,bd=9;
+  for(const b of bubList()){if(b.state!=='alive'&&b.state!=='grow')continue;const[bx,by]=bubPos(b,t),d=Math.hypot(x-bx,y-by)/b.br;if(d<1.08&&d<bd){bd=d;best=b}}
+  if(best)popBubble(best)}
+function updateBubbles(dt){
+  for(const key of['mix','play']){const L=bubSets[key];if(!L)continue;
+    for(const b of L){
+      if(b.state==='pop'){b.t+=dt;if(b.t>.45){b.state='gone';b.back=7+Math.random()*6}}
+      else if(b.state==='gone'){b.back-=dt;if(b.back<=0){b.state='grow';b.t=0}}
+      else if(b.state==='grow'){b.t+=dt;if(b.t>.55)b.state='alive'}}}}
 function drawBubbleArt(c,tm){
-  const play=PSC>1,list=play?BUB_PLAY:BUB_MIX;
-  list.forEach(([bx,by,br],i)=>{
-    const x=(play?bx:CX+bx)+Math.sin(tm*.8+i)*3,y=(play?by:CY+by)+Math.cos(tm*.6+i*1.3)*3;
+  bubList().forEach(b=>{
+    if(b.state==='gone')return;
+    const br0=b.br,i=b.i,[x,y]=bubPos(b,tm);
+    if(b.state==='pop'){   // 팡! 터지는 모양: 퍼지는 고리 + 튀는 물방울
+      const u=Math.min(1,b.t/.45);c.save();c.translate(x,y);
+      c.globalAlpha=(1-u)*.9;c.lineWidth=Math.max(1,br0*.1*(1-u));
+      for(let k=0;k<6;k++){c.strokeStyle=RB6[k];c.beginPath();c.arc(0,0,br0*(1+.45*u),k*1.0472+i,k*1.0472+i+.7);c.stroke()}
+      c.fillStyle='#fff';for(let k=0;k<9;k++){const a=k/9*6.283+i,d=br0*(.75+1.15*u),r=Math.max(.5,(2.6*(1-u)+.4)*(br0/30+.5));c.globalAlpha=(1-u)*.95;c.beginPath();c.arc(Math.cos(a)*d,Math.sin(a)*d,r,0,7);c.fill()}
+      c.restore();return}
+    let sc=1;if(b.state==='grow'){const q=b.t/.55;sc=q<1?1+2.2*Math.pow(q-1,3)+1.2*Math.pow(q-1,2):1;sc=Math.max(0,sc)}   // 퐁 하고 다시 생김
+    const br=br0*sc;
     c.save();c.translate(x,y);
     const g=c.createRadialGradient(0,0,br*.15,0,0,br);g.addColorStop(0,'rgba(255,255,255,.04)');g.addColorStop(.8,'rgba(255,255,255,.14)');g.addColorStop(1,'rgba(255,255,255,.32)');
     c.fillStyle=g;c.beginPath();c.arc(0,0,br,0,7);c.fill();
