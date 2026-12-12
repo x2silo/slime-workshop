@@ -536,7 +536,7 @@ function renderSlime(){
   for(let l=0;l<nl;l++){const r=LRT[l];if(LL[l]&&r>1.2){mkc.lineWidth=Math.max(5*PSC,r0c*2/Math.pow(r,1.1))*RS;mkc.beginPath();mkc.moveTo(px[LA[l]]*RS,py[LA[l]]*RS);mkc.lineTo(px[LB[l]]*RS,py[LB[l]]*RS);mkc.stroke()}}
   // 2) 부드럽게 만들기
   blc.clearRect(0,0,HW,HH);if(FILT)blc.filter='blur(2px)';blc.drawImage(mk,0,0);if(FILT)blc.filter='none';
-  dmc.clearRect(0,0,DW,DH);if(FILT)dmc.filter='blur(7px)';dmc.drawImage(mk,0,0,DW,DH);if(FILT)dmc.filter='none';
+  dmc.clearRect(0,0,DW,DH);if(FILT)dmc.filter='blur(4px)';dmc.drawImage(mk,0,0,DW,DH);if(FILT)dmc.filter='none';
   const A=blc.getImageData(0,0,HW,HH).data,Dm=dmc.getImageData(0,0,DW,DH).data;
   for(let i=0;i<DW*DH;i++)dh[i]=Dm[i*4+3]/255;
   for(let y=1;y<DH-1;y++)for(let x=1;x<DW-1;x++){const i=y*DW+x;dgx[i]=(dh[i+1]-dh[i-1])*.5;dgy[i]=(dh[i+DW]-dh[i-DW])*.5}
@@ -544,7 +544,7 @@ function renderSlime(){
   // 3) 픽셀 조명
   const o=litImg.data,gl=glImg.data,mat=BASE(),id=mat.m,shine=mat.shine,tn=mat.tn,tk=id==='metal'?.9:id==='holo'?.12:id==='glow'?.55:.6;
   const Lx=-.45,Ly=-.6,Lz=.66,Hx0=Lx,Hy0=Ly,Hz0=Lz+1,hl=Math.hypot(Hx0,Hy0,Hz0),Hx=Hx0/hl,Hy=Hy0/hl,Hz=Hz0/hl;
-  const sx=DW/HW,sy=DH/HH,DS=100;
+  const sx=DW/HW,sy=DH/HH,DS=60;
   for(let y=0;y<HH;y++){for(let x=0;x<HW;x++){
     const i=y*HW+x,q=i*4,a=A[q+3];
     if(a<25||x<1||y<1||x>HW-2||y>HH-2){o[q+3]=0;gl[q+3]=0;continue}
@@ -555,8 +555,8 @@ function renderSlime(){
     const fxx=x*sx,fyy=y*sy,x0=fxx|0,y0=fyy|0,tx_=fxx-x0,ty_=fyy-y0,j=y0*DW+x0;
     const gxD=(dgx[j]*(1-tx_)+dgx[j+1]*tx_)*(1-ty_)+(dgx[j+DW]*(1-tx_)+dgx[j+DW+1]*tx_)*ty_;
     const gyD=(dgy[j]*(1-tx_)+dgy[j+1]*tx_)*(1-ty_)+(dgy[j+DW]*(1-tx_)+dgy[j+DW+1]*tx_)*ty_;
-    const dnx=-(D[i+1]-D[i-1])*.5*48,dny=-(D[i+HW]-D[i-HW])*.5*48;let nx=-(gxF*3.4+gxD*DS*ek),ny=-(gyF*3.4+gyD*DS*ek);
-    if(PSC>1){nx+=Math.sin(x*.045+y*.02)*.13;ny+=Math.cos(y*.04-x*.025)*.13}
+    const dnx=-(D[i+1]-D[i-1])*.5*34,dny=-(D[i+HW]-D[i-HW])*.5*34;let nx=-(gxF*2.1+gxD*DS*ek),ny=-(gyF*2.1+gyD*DS*ek);
+    if(PSC>1){nx+=Math.sin(x*.045+y*.02)*.06;ny+=Math.cos(y*.04-x*.025)*.06}
     if(id==='cloud'){const ct=mat.tex;
       if(ct==='puff'){nx+=Math.sin(x*.33+y*.17)*.2+Math.sin(y*.5)*.1;ny+=Math.cos(x*.21-y*.31)*.2}
       else if(ct==='fluff'){nx+=.06*Math.sin(x*.7+y*.5)+.05*Math.sin(y*.9);ny+=.06*Math.cos(x*.6-y*.8)}
@@ -573,8 +573,7 @@ function renderSlime(){
       else if(tx_==='wave'){const w=.09*Math.sin((x+y)*.7);nx+=w;ny+=w}
       else if(tx_==='spongy'){nx+=.12*Math.sin(x*1.1)*Math.sin(y*1.1);ny+=.12*Math.cos(x*1.1)*Math.cos(y*1.1)}}
     const nl=1/Math.sqrt(nx*nx+ny*ny+1),NX=nx*nl,NY=ny*nl,NZ=nl;
-    const lam=NX*Lx+NY*Ly+NZ*Lz;let shade=1+.85*(lam-.66)+(dnx*Lx+dny*Ly)*.7;shade*=.88+.12*NZ;   // 가장자리로 갈수록 살짝 어둡게(깊이감)
-       // 자국 음영은 밝고 어두운 쪽이 상쇄되게(평균 0)
+    const lam=NX*Lx+NY*Ly+NZ*Lz;let shade=1+.5*(lam-.66)+(dnx*Lx+dny*Ly)*.5;// 자국 음영은 밝고 어두운 쪽이 상쇄되게(평균 0)
     const sx_=nx+dnx,sy_=ny+dny,sl_=1/Math.sqrt(sx_*sx_+sy_*sy_+1),SX=sx_*sl_,SY=sy_*sl_,SZ=sl_;
     let r=T[q]*(1-tk+tk*tn[0]/255),g=T[q+1]*(1-tk+tk*tn[1]/255),b=T[q+2]*(1-tk+tk*tn[2]/255);
     if(id==='holo'){
@@ -589,10 +588,10 @@ function renderSlime(){
     if(id==='cloud'){r+=(255-r)*.3;g+=(255-g)*.3;b+=(255-b)*.3}
     if(id==='metal'){const e=.5+.5*(-NX*.5-NY*.8);shade=.3+1.15*e*e}
     if(id==='glow'){shade=shade*.85+.3}
-    shade=shade<.68?.68:shade>1.4?1.4:shade;
+    shade=shade<.72?.72:shade>1.25?1.25:shade;
     if(id!=='metal'&&id!=='glow'&&!mat.pal&&!(mat.hmode==='pearl'||mat.hmode==='opal'||mat.hmode==='bubble')){const m=(r+g+b)/3;r=m+(r-m)*1.25;g=m+(g-m)*1.25;b=m+(b-m)*1.25}
     let R_=r*shade,G_=g*shade,B_=b*shade;
-    const hd=Math.max(0,SX*Hx+SY*Hy+SZ*Hz),sp=Math.pow(hd,46)*shine*1.7+Math.pow(hd,8)*shine*.2+Math.pow(1-NZ,2.2)*shine*.38;   // 반짝임 + 가장자리 빛
+    const hd=Math.max(0,SX*Hx+SY*Hy+SZ*Hz),sp=Math.pow(hd,52)*shine*1.15+Math.pow(hd,9)*shine*.12;
     o[q]=R_>255?255:R_;o[q+1]=G_>255?255:G_;o[q+2]=B_>255?255:B_;
     const mxc=Math.max(r,g,b),mnc=Math.min(r,g,b),sat=(mxc-mnc)/(mxc+1),ba=mat.alpha+(1-mat.alpha)*Math.min(1,sat*1.8)*.85;
     o[q+3]=255*al*Math.min(1,ba+(1-NZ)*1.3);
