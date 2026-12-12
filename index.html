@@ -503,7 +503,6 @@ BGB.mat=function(c){let g=c.createRadialGradient(CX,CY,60,CX,CY,460);g.addColorS
 buildMat(S.bg||'mat');
 const bowlC=document.createElement('canvas');bowlC.width=W;bowlC.height=H;
 (function(){const c=bowlC.getContext('2d');
-  c.fillStyle='rgba(30,50,40,.2)';c.beginPath();c.ellipse(CX,CY+R+70,R+62,24,0,0,7);c.fill();
   let g=c.createLinearGradient(0,CY-R-60,0,CY+R+60);g.addColorStop(0,'#fbf6ea');g.addColorStop(1,'#d9cfb8');c.fillStyle=g;c.beginPath();c.arc(CX,CY,R+60,0,7);c.fill();
   c.strokeStyle='#c8bb9d';c.lineWidth=3;c.stroke();
   g=c.createRadialGradient(CX-20,CY-30,20,CX,CY,R+44);g.addColorStop(0,'#efe6d0');g.addColorStop(1,'#cdbf9f');c.fillStyle=g;c.beginPath();c.arc(CX,CY,R+44,0,7);c.fill();
@@ -602,7 +601,7 @@ function renderSlime(){
   litc.putImageData(litImg,0,0);glc.putImageData(glImg,0,0);
   // 4) 합성
   ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  if(id==='glow'){ctx.shadowColor=avgCss;ctx.shadowBlur=34}else if(PSC===1){ctx.shadowColor='rgba(40,50,35,.32)';ctx.shadowBlur=16;ctx.shadowOffsetY=9}
+  if(id==='glow'){ctx.shadowColor=avgCss;ctx.shadowBlur=34}
   ctx.drawImage(lit,0,0,W,H);ctx.restore();
   // 파츠 (슬라임 안쪽에만)
   plc.clearRect(0,0,W,H);
