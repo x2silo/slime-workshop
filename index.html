@@ -261,7 +261,7 @@ function puff(vol=.07){
   const nw=performance.now();if(S.mute||nw-lastPuff<200)return;lastPuff=nw;
   try{const a=ac(),s_=a.createBufferSource();s_.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=.45;bp.frequency.value=3000+Math.random()*600;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=1700;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5600;const g=a.createGain(),n_=a.currentTime;g.gain.setValueAtTime(.0001,n_);g.gain.exponentialRampToValueAtTime(vol*.5,n_+.08);g.gain.exponentialRampToValueAtTime(.0001,n_+.42);s_.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s_.start(n_,Math.random()*.1,.36)}catch(e){}}
 function tick(f=1500,v=.04){if(S.mute)return;try{const a=ac(),o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type='sine';o.frequency.setValueAtTime(f,n);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+.06);o.connect(g).connect(a.destination);o.start(n);o.stop(n+.07)}catch(e){}}
-const sfx={press:()=>crunch(BASE().powder?4:5,.085),plop:()=>wet(1100,.05,.08),coin:()=>{tick(1800);setTimeout(()=>tick(2300),70)},no:()=>wet(500,.03,.05),snap:()=>wet(1500,.1,.07),pop:()=>tick(1600,.03),reset:()=>wet(640,.07,.3)};
+const sfx={press:()=>crunch(BASE().powder?2:3,.032),plop:()=>wet(1100,.05,.08),coin:()=>{tick(1800);setTimeout(()=>tick(2300),70)},no:()=>wet(500,.03,.05),snap:()=>wet(1500,.1,.07),pop:()=>tick(1600,.03),reset:()=>wet(640,.07,.3)};
 let toastTO;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTO);toastTO=setTimeout(()=>e.classList.remove('show'),2000)}
 
 /* ---------- 슬라임 = 알갱이 + 연결(스프링) ---------- */
@@ -473,7 +473,7 @@ function mixDrag(x0,y0,x1,y1){
   for(let i=0;i<n;i++){const d=Math.hypot(px[i]-x1,py[i]-y1);if(d<46&&pin[i]<0){const k=(1-d/46)*.35;px[i]+=dx*k;py[i]+=dy*k}}
   for(const p of parts){if(p.h>0)continue;const X=px[p.k]+p.ox,Y=py[p.k]+p.oy,d=Math.hypot(X-x1,Y-y1);if(d<70){const k=(1-d/70)*.5;p.ox+=dx*k;p.oy+=dy*k;p.rot+=dx*.01;if(Math.hypot(p.ox,p.oy)>16)reattach(p)}}
   cur.mix=Math.min(1,cur.mix+dist/4500);
-  mixSnd-=dist;if(mixSnd<=0){mixSnd=160;crunch(2,.05)}}
+  mixSnd-=dist;if(mixSnd<=0){mixSnd=200;crunch(1,.016)}}
 let mixSnd=0,snapCd=0,crkCd=0;
 
 /* ---------- 업데이트 ---------- */
