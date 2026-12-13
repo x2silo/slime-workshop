@@ -224,11 +224,16 @@ function ac(){AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(A
 let lastWet=0;
 function wet(f=520,vol=.08,dur=.14){
   const nw=performance.now();if(S.mute||nw-lastWet<260)return;lastWet=nw;   // 짧은 간격으로 연달아 나는 '다가닥' 소리 방지
-  try{const a=ac(),s=a.createBufferSource();s.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=2.4;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=320;const g=a.createGain(),n=a.currentTime;
-    bp.frequency.setValueAtTime(f,n);bp.frequency.exponentialRampToValueAtTime(f*1.8,n+dur);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(vol,n+.015);g.gain.exponentialRampToValueAtTime(.0001,n+dur);
-    s.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s.start(n,Math.random()*.2,dur+.02)}catch(e){}}
+  try{const a=ac(),s=a.createBufferSource();s.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.0;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=320;const g=a.createGain(),n=a.currentTime;
+    bp.frequency.setValueAtTime(f,n);bp.frequency.exponentialRampToValueAtTime(f*1.8,n+dur);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(vol*.85,n+.04);g.gain.exponentialRampToValueAtTime(.0001,n+dur+.06);
+    s.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s.start(n,Math.random()*.2,dur+.08)}catch(e){}}
+// 푸슬: 가루가 폭신하게 눌리는 소리 (낮은 소리 없이 부드러운 바람 같은 질감)
+let lastPuff=0;
+function puff(vol=.07){
+  const nw=performance.now();if(S.mute||nw-lastPuff<200)return;lastPuff=nw;
+  try{const a=ac(),s_=a.createBufferSource();s_.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=.6;bp.frequency.value=1300+Math.random()*500;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=650;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;const g=a.createGain(),n_=a.currentTime;g.gain.setValueAtTime(.0001,n_);g.gain.exponentialRampToValueAtTime(vol,n_+.05);g.gain.exponentialRampToValueAtTime(.0001,n_+.32);s_.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s_.start(n_,Math.random()*.1,.36)}catch(e){}}
 function tick(f=1500,v=.04){if(S.mute)return;try{const a=ac(),o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type='sine';o.frequency.setValueAtTime(f,n);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+.06);o.connect(g).connect(a.destination);o.start(n);o.stop(n+.07)}catch(e){}}
-const sfx={press:()=>wet(420+Math.random()*120,.07,.18),plop:()=>wet(1100,.05,.08),coin:()=>{tick(1800);setTimeout(()=>tick(2300),70)},no:()=>wet(500,.03,.05),snap:()=>wet(1500,.1,.07),pop:()=>tick(1600,.03),reset:()=>wet(640,.07,.3)};
+const sfx={press:()=>{if(BASE().powder)puff(.075);else wet(460+Math.random()*100,.06,.22)},plop:()=>wet(1100,.05,.08),coin:()=>{tick(1800);setTimeout(()=>tick(2300),70)},no:()=>wet(500,.03,.05),snap:()=>wet(1500,.1,.07),pop:()=>tick(1600,.03),reset:()=>wet(640,.07,.3)};
 let toastTO;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTO);toastTO=setTimeout(()=>e.classList.remove('show'),2000)}
 
 /* ---------- 슬라임 = 알갱이 + 연결(스프링) ---------- */
@@ -628,7 +633,8 @@ function renderSlime(){
       const patch=.55+.45*Math.sin(x*.07+y*.045)*Math.sin(x*.035-y*.06),wipe=Math.max(0,1-Math.min(1,-D[i]*3)),dens=mat.powder*patch*wipe;
       let aa=0;if(h1>1-dens*.55)aa=.9;else if(h2>1-dens*.25)aa=.75;
       if(h1<dens*.1){r*=.9;g*=.9;b*=.93}
-      const lift=aa+dens*.12;r+=(255-r)*lift;g+=(255-g)*lift;b+=(255-b)*lift}
+      const lift=(aa+dens*.12)*.78;r+=(255-r)*lift;g+=(255-g)*lift;b+=(255-b)*lift   // 255가 아니라 색을 연하게 한 쪽으로 → 고른 색에 맞는 파우더
+      if(aa>0){const tint=.18;r=r*(1-tint)+(avg.r+(255-avg.r)*.55)*tint;g=g*(1-tint)+(avg.g+(255-avg.g)*.55)*tint;b=b*(1-tint)+(avg.b+(255-avg.b)*.55)*tint}}
     if(id==='metal'){const e=.5+.5*(-NX*.5-NY*.8);shade=.3+1.15*e*e}
     if(id==='glow'){shade=shade*.85+.3}
     shade=B3?(shade<.68?.68:shade>1.4?1.4:shade):(shade<.72?.72:shade>1.25?1.25:shade);
