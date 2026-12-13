@@ -690,7 +690,7 @@ function renderSlime(){
   for(const p of parts)if(p.h>0)drawPart(ctx,p,px[p.k]+p.ox,py[p.k]+p.oy-p.h,t);
 }
 function draw(){
-  ctx.drawImage(matC,0,0);
+  if(mode==='play'){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H)}else ctx.drawImage(matC,0,0);   // 만질 때는 배경을 흰색으로
   if(mode==='mix')ctx.drawImage(bowlC,0,0);
   renderSlime();
   for(const d of drops){ctx.fillStyle=d.kind==='pig'?d.col:d.kind==='act'?'#a9dcf5':'#fff';ctx.strokeStyle='rgba(0,0,0,.22)';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(d.x,d.y,8,12,0,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.arc(d.x-3,d.y-4,2.6,0,7);ctx.fill()}
