@@ -656,9 +656,9 @@ function renderSlime(){
       else if(hm==='bands'){const q_=palMix(RB7,y/HH*1.1+NX*.35+Math.sin(x*.03)*.04);ir=q_[0];ig=q_[1];ib=q_[2];k2=.58}
       r=r*(1-k2)+ir*k2;g=g*(1-k2)+ig*k2;b=b*(1-k2)+ib*k2}
     if(id==='cloud'){r+=(255-r)*.3;g+=(255-g)*.3;b+=(255-b)*.3}
-    if(mat.powder){   // 표면에 뿌려진 가루: 잔 알갱이 + 덩어리 + 흰 안개. 누른 자국에서는 가루가 걷힘
+    if(mat.powder){   // 표면에 뿌려진 가루: 잔 알갱이 + 덩어리 + 흰 안개
       const hh1=Math.sin(x*12.9898+y*78.233)*43758.5453,h1=hh1-Math.floor(hh1),hh2=Math.sin((x>>1)*35.31+(y>>1)*61.77)*24634.6345,h2=hh2-Math.floor(hh2);
-      const patch=.55+.45*Math.sin(x*.07+y*.045)*Math.sin(x*.035-y*.06),wipe=Math.max(0,1-Math.min(1,-D[i]*3)),dens=mat.powder*patch*wipe;
+      const patch=.55+.45*Math.sin(x*.07+y*.045)*Math.sin(x*.035-y*.06),wipe=D[i]<0?1-Math.min(.35,-D[i]*1.2):1+Math.min(.5,D[i]*.8),dens=mat.powder*patch*wipe;   // 눌린 곳은 가루가 조금 얇아지고, 볼록한 가장자리엔 가루가 더 쌓임(없어지지는 않음)
       let aa=0;if(h1>1-dens*.55)aa=.9;else if(h2>1-dens*.25)aa=.75;
       if(h1<dens*.1){r*=.9;g*=.9;b*=.93}
       const lift=(aa+dens*.12)*.78;r+=(255-r)*lift;g+=(255-g)*lift;b+=(255-b)*lift   // 255가 아니라 색을 연하게 한 쪽으로 → 고른 색에 맞는 파우더
