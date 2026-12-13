@@ -235,23 +235,26 @@ function wet(f=520,vol=.08,dur=.14){
     // 아주 작은 맑은 울림(방울 같은 소리)을 살짝 얹어 포근하게
     const o=a.createOscillator(),og=a.createGain();o.type='sine';o.frequency.value=[784,880,988,1175][Math.random()*4|0];
     og.gain.setValueAtTime(.0001,n);og.gain.exponentialRampToValueAtTime(Math.max(.002,vol*.06),n+.09);og.gain.exponentialRampToValueAtTime(.0001,n+d*.9);o.connect(og).connect(a.destination);o.start(n);o.stop(n+d)}catch(e){}}
-// 뽀드득: 눈 밟는 소리 (아주 짧은 알갱이 소리 여러 개 + 작은 삐걱임, 낮은 소리 없음)
+// 사박: 갓 내려 쌓인 눈을 살짝 밟는 소리 (뾰족한 뽀드득이 아니라 폭신하게 눌리며 사르르 부서지는 알갱이 소리, 낮은 소리 없음)
 let lastCr=0;
 function crunch(n=5,vol=.085){
-  const nw=performance.now();if(S.mute||nw-lastCr<140)return;lastCr=nw;
+  const nw=performance.now();if(S.mute||nw-lastCr<150)return;lastCr=nw;
   try{const a=ac(),t0=a.currentTime;
-    for(let i=0;i<n;i++){
-      const st=t0+i*(.016+Math.random()*.03)+Math.random()*.008,dur=.022+Math.random()*.03;
+    // 1) 눈이 폭신하게 눌리는 숨소리 (부드럽게 시작해서 사라짐)
+    {const s_=a.createBufferSource();s_.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=.6;bp.frequency.value=1500+Math.random()*400;
+     const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=800;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;
+     const g=a.createGain();g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol*.55,t0+.07);g.gain.exponentialRampToValueAtTime(.0001,t0+.3);
+     s_.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s_.start(t0,Math.random()*.2,.34)}
+    // 2) 부드럽게 부서지는 눈 알갱이 (둔탁하지 않고 날카롭지도 않게)
+    for(let i=0;i<n+2;i++){
+      const st=t0+.02+i*(.02+Math.random()*.035)+Math.random()*.012,dur=.04+Math.random()*.05;
       const s_=a.createBufferSource();s_.buffer=NB;
-      const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.3;bp.frequency.value=2100+Math.random()*2500;
-      const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=1100;
-      const g=a.createGain(),v=vol*(.45+Math.random()*.75);
-      g.gain.setValueAtTime(.0001,st);g.gain.exponentialRampToValueAtTime(v,st+.004);g.gain.exponentialRampToValueAtTime(.0001,st+dur);
-      s_.connect(bp).connect(hp).connect(g).connect(a.destination);s_.start(st,Math.random()*.3,dur+.02)}
-    const o=a.createOscillator(),og=a.createGain(),f0=1900+Math.random()*500;   // 뽀드득 하는 작은 삐걱임
-    o.type='sine';o.frequency.setValueAtTime(f0,t0+.01);o.frequency.exponentialRampToValueAtTime(f0*1.35,t0+.11);
-    og.gain.setValueAtTime(.0001,t0+.01);og.gain.exponentialRampToValueAtTime(Math.max(.002,vol*.1),t0+.03);og.gain.exponentialRampToValueAtTime(.0001,t0+.13);
-    o.connect(og).connect(a.destination);o.start(t0+.01);o.stop(t0+.14)}catch(e){}}
+      const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=.8;bp.frequency.value=1000+Math.random()*1700;
+      const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=850;
+      const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;
+      const g=a.createGain(),v=vol*(.3+Math.random()*.5);
+      g.gain.setValueAtTime(.0001,st);g.gain.exponentialRampToValueAtTime(v,st+.012);g.gain.exponentialRampToValueAtTime(.0001,st+dur);
+      s_.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s_.start(st,Math.random()*.3,dur+.02)}}catch(e){}}
 // 푸슬: 가루가 폭신하게 눌리는 소리 (낮은 소리 없이 부드러운 바람 같은 질감)
 let lastPuff=0;
 function puff(vol=.07){
