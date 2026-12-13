@@ -223,15 +223,23 @@ let AC=null,NB=null;
 function ac(){AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();if(!NB){NB=AC.createBuffer(1,AC.sampleRate*.5,AC.sampleRate);const d=NB.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.4+(Math.random()*2-1)*.6;d[i]=l}}return AC}
 let lastWet=0;
 function wet(f=520,vol=.08,dur=.14){
-  const nw=performance.now();if(S.mute||nw-lastWet<260)return;lastWet=nw;   // 짧은 간격으로 연달아 나는 '다가닥' 소리 방지
-  try{const a=ac(),s=a.createBufferSource();s.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.0;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=320;const g=a.createGain(),n=a.currentTime;
-    bp.frequency.setValueAtTime(f,n);bp.frequency.exponentialRampToValueAtTime(f*1.8,n+dur);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(vol*.85,n+.04);g.gain.exponentialRampToValueAtTime(.0001,n+dur+.06);
-    s.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s.start(n,Math.random()*.2,dur+.08)}catch(e){}}
+  // 아주 부드러운 소리: 낮은 소리(푹푹)를 없애고, 비단을 스치는 듯한 높고 고운 숨소리만 남김
+  const nw=performance.now();if(S.mute||nw-lastWet<260)return;lastWet=nw;
+  try{const a=ac(),s=a.createBufferSource();s.buffer=NB;
+    const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=.5;bp.frequency.value=Math.max(2200,f*2.6)+Math.random()*500;
+    const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=1500;
+    const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;
+    const g=a.createGain(),n=a.currentTime,d=Math.max(.3,dur*1.6);
+    g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(Math.max(.004,vol*.38),n+.07);g.gain.exponentialRampToValueAtTime(.0001,n+d);
+    s.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s.start(n,Math.random()*.2,d+.05);
+    // 아주 작은 맑은 울림(방울 같은 소리)을 살짝 얹어 포근하게
+    const o=a.createOscillator(),og=a.createGain();o.type='sine';o.frequency.value=[784,880,988,1175][Math.random()*4|0];
+    og.gain.setValueAtTime(.0001,n);og.gain.exponentialRampToValueAtTime(Math.max(.002,vol*.06),n+.09);og.gain.exponentialRampToValueAtTime(.0001,n+d*.9);o.connect(og).connect(a.destination);o.start(n);o.stop(n+d)}catch(e){}}
 // 푸슬: 가루가 폭신하게 눌리는 소리 (낮은 소리 없이 부드러운 바람 같은 질감)
 let lastPuff=0;
 function puff(vol=.07){
   const nw=performance.now();if(S.mute||nw-lastPuff<200)return;lastPuff=nw;
-  try{const a=ac(),s_=a.createBufferSource();s_.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=.6;bp.frequency.value=1300+Math.random()*500;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=650;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;const g=a.createGain(),n_=a.currentTime;g.gain.setValueAtTime(.0001,n_);g.gain.exponentialRampToValueAtTime(vol,n_+.05);g.gain.exponentialRampToValueAtTime(.0001,n_+.32);s_.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s_.start(n_,Math.random()*.1,.36)}catch(e){}}
+  try{const a=ac(),s_=a.createBufferSource();s_.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=.45;bp.frequency.value=3000+Math.random()*600;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=1700;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5600;const g=a.createGain(),n_=a.currentTime;g.gain.setValueAtTime(.0001,n_);g.gain.exponentialRampToValueAtTime(vol*.5,n_+.08);g.gain.exponentialRampToValueAtTime(.0001,n_+.42);s_.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s_.start(n_,Math.random()*.1,.36)}catch(e){}}
 function tick(f=1500,v=.04){if(S.mute)return;try{const a=ac(),o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type='sine';o.frequency.setValueAtTime(f,n);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+.06);o.connect(g).connect(a.destination);o.start(n);o.stop(n+.07)}catch(e){}}
 const sfx={press:()=>{if(BASE().powder)puff(.075);else wet(460+Math.random()*100,.06,.22)},plop:()=>wet(1100,.05,.08),coin:()=>{tick(1800);setTimeout(()=>tick(2300),70)},no:()=>wet(500,.03,.05),snap:()=>wet(1500,.1,.07),pop:()=>tick(1600,.03),reset:()=>wet(640,.07,.3)};
 let toastTO;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTO);toastTO=setTimeout(()=>e.classList.remove('show'),2000)}
