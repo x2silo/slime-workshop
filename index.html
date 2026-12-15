@@ -634,6 +634,7 @@ function renderSlime(){
     const gyD=(dgy[j]*(1-tx_)+dgy[j+1]*tx_)*(1-ty_)+(dgy[j+DW]*(1-tx_)+dgy[j+DW+1]*tx_)*ty_;
     const dnx=-(D[i+1]-D[i-1])*.5*34,dny=-(D[i+HW]-D[i-HW])*.5*34;let nx=-(gxF*(B3?3.2:2.1)+gxD*DS*ek),ny=-(gyF*(B3?3.2:2.1)+gyD*DS*ek);
     if(PSC>1){nx+=Math.sin(x*.045+y*.02)*.06;ny+=Math.cos(y*.04-x*.025)*.06}
+    if(PSC>1&&id==='metal'){nx+=Math.sin(x*.012+y*.008)*.27;ny+=Math.cos(y*.011-x*.007)*.27}   // 만지기에서 메탈이 납작하고 진하게 보이지 않도록 넓은 빛 번짐
     if(id==='cloud'){const ct=mat.tex;
       if(ct==='puff'){nx+=Math.sin(x*.33+y*.17)*.2+Math.sin(y*.5)*.1;ny+=Math.cos(x*.21-y*.31)*.2}
       else if(ct==='fluff'){nx+=.06*Math.sin(x*.7+y*.5)+.05*Math.sin(y*.9);ny+=.06*Math.cos(x*.6-y*.8)}
@@ -670,7 +671,7 @@ function renderSlime(){
       if(h1<dens*.1){r*=.9;g*=.9;b*=.93}
       const lift=(aa+dens*.12)*.78;r+=(255-r)*lift;g+=(255-g)*lift;b+=(255-b)*lift   // 255가 아니라 색을 연하게 한 쪽으로 → 고른 색에 맞는 파우더
       if(aa>0){const tint=.18;r=r*(1-tint)+(avg.r+(255-avg.r)*.55)*tint;g=g*(1-tint)+(avg.g+(255-avg.g)*.55)*tint;b=b*(1-tint)+(avg.b+(255-avg.b)*.55)*tint}}
-    if(id==='metal'){const e=.5+.5*(-NX*.5-NY*.8);shade=.3+1.15*e*e}
+    if(id==='metal'){const e=.5+.5*(-NX*.5-NY*.8);shade=PSC>1?.9+1.2*(e*e-.25):.3+1.15*e*e}
     if(id==='glow'){shade=shade*.85+.3}
     shade=B3?(shade<.68?.68:shade>1.4?1.4:shade):(shade<.72?.72:shade>1.25?1.25:shade);
     if(id!=='metal'&&id!=='glow'&&!mat.pal&&!(mat.hmode==='pearl'||mat.hmode==='opal'||mat.hmode==='bubble')){const m=(r+g+b)/3;r=m+(r-m)*1.25;g=m+(g-m)*1.25;b=m+(b-m)*1.25}
