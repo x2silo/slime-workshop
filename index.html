@@ -132,7 +132,7 @@ const litImg=litc.createImageData(HW,HH),glImg=glc.createImageData(HW,HH);
 let FILT=false;try{blc.filter='blur(2px)';FILT=blc.filter==='blur(2px)';blc.filter='none'}catch(e){}
 const D=new Float32Array(HW*HH);        // 누른 자국(높이)
 const dh=new Float32Array(DW*DH),dgx=new Float32Array(DW*DH),dgy=new Float32Array(DW*DH);
-const BASE_COL='#f6f5fb';
+const BASE_COL='#f7f7f7';   // 중성 흰색 (푸르스름·보랏빛이 돌지 않게)
 
 /* ---------- 데이터 ---------- */
 /* 풀: [이름, 색조, 늘어남, 반짝임, 투명도, 가격] */
@@ -220,7 +220,7 @@ S=loadS();
 /* ---------- 상태 ---------- */
 let cur={base:'clear0',stiff:0,mix:0,pig:'#f07cae'};
 let mode='mix',tab='base',t=0,bowlId=0,texDirty=true,resetT=0,mixEvt=0;
-let parts=[],drops=[],avg={r:246,g:245,b:251},avgCss='rgb(246,245,251)',order=null;
+let parts=[],drops=[],avg={r:247,g:247,b:247},avgCss='rgb(247,247,247)',order=null;
 const fingers=new Map();const hover={x:0,y:0,on:false};
 const BASE=()=>BASES.find(b=>b.id===cur.base);
 const gfun=s=>s<.55?1.1-.4*s:.88-(s-.55)/.45*.73;
@@ -364,7 +364,7 @@ function resetPcv(){pctx.fillStyle=BASE_COL;pctx.fillRect(0,0,W,H);texDirty=true
 function refreshAvg(){
   const d=pctx.getImageData(CX-R,CY-R,R*2,R*2).data;let r=0,g=0,b=0,c=0,wr=0,wg=0,wb=0,wc=0,tot=0;
   for(let y=0;y<R*2;y+=3)for(let x=0;x<R*2;x+=3){const dx=x-R,dy=y-R;if(dx*dx+dy*dy<(R*.9)**2){const i=(y*R*2+x)*4;tot++;wr+=d[i];wg+=d[i+1];wb+=d[i+2];wc++;
-    const diff=Math.abs(d[i]-246)+Math.abs(d[i+1]-245)+Math.abs(d[i+2]-251);if(diff>36){r+=d[i];g+=d[i+1];b+=d[i+2];c++}}}
+    const diff=Math.abs(d[i]-247)+Math.abs(d[i+1]-247)+Math.abs(d[i+2]-247);if(diff>36){r+=d[i];g+=d[i+1];b+=d[i+2];c++}}}
   avg=c>tot*.02?{r:r/c,g:g/c,b:b/c}:{r:wr/wc,g:wg/wc,b:wb/wc};avgCss=`rgb(${avg.r|0},${avg.g|0},${avg.b|0})`}
 function paintDrop(x,y,col,r=72){const g=pctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(.7,col);g.addColorStop(1,col+'00');pctx.fillStyle=g;pctx.beginPath();pctx.arc(x,y,r,0,7);pctx.fill();texDirty=true;texTick++}
 function dropPig(col){drops.push({x:CX+(Math.random()-.5)*140,ty:CY+(Math.random()-.5)*120,y:-20,vy:0,kind:'pig',col})}
@@ -674,7 +674,7 @@ function renderSlime(){
     if(id==='metal'){const e=.5+.5*(-NX*.5-NY*.8);shade=PSC>1?.9+1.2*(e*e-.25):.3+1.15*e*e}
     if(id==='glow'){shade=shade*.85+.3}
     shade=B3?(shade<.68?.68:shade>1.4?1.4:shade):(shade<.72?.72:shade>1.25?1.25:shade);
-    if(id!=='metal'&&id!=='glow'&&!mat.pal&&!(mat.hmode==='pearl'||mat.hmode==='opal'||mat.hmode==='bubble')){const m=(r+g+b)/3;r=m+(r-m)*1.25;g=m+(g-m)*1.25;b=m+(b-m)*1.25}
+    if(id!=='metal'&&id!=='glow'&&!mat.pal&&!(mat.hmode==='pearl'||mat.hmode==='opal'||mat.hmode==='bubble')){const m=(r+g+b)/3,sat0=Math.max(r,g,b)-Math.min(r,g,b),k_=sat0<14?1:1.25;r=m+(r-m)*k_;g=m+(g-m)*k_;b=m+(b-m)*k_}
     let R_=r*shade,G_=g*shade,B_=b*shade;
     const hd=Math.max(0,SX*Hx+SY*Hy+SZ*Hz),sp=Math.pow(hd,52)*shine*1.15+Math.pow(hd,9)*shine*.12+(B3?Math.pow(hd,40)*.9+Math.pow(1-NZ,2.2)*.5:0);   // 비눗방울: 반짝임·가장자리 빛 강화
     o[q]=R_>255?255:R_;o[q+1]=G_>255?255:G_;o[q+2]=B_>255?255:B_;
@@ -725,7 +725,7 @@ function doRestart(){
   cur.base='clear0';cur.pig='#f07cae';newBowl();resetT=0;shopFilter='all';
   setMode('mix');tab='base';renderTabs();renderPanel();$('#opts').scrollTop=0;sfx.plop();toast('처음부터 다시 시작해요')}
 function restart(){
-  const b=$('#bRedo'),made=parts.length||cur.stiff>0||cur.mix>0||drops.length||cur.base!=='clear0'||Math.hypot(avg.r-246,avg.g-245,avg.b-251)>=10;
+  const b=$('#bRedo'),made=parts.length||cur.stiff>0||cur.mix>0||drops.length||cur.base!=='clear0'||Math.hypot(avg.r-247,avg.g-247,avg.b-247)>=10;
   if(!made||b._a){clearTimeout(b._tm);b._a=0;b.textContent='다시 만들기';doRestart();return}
   b._a=1;b.textContent='한 번 더 누르면 처음부터';b._tm=setTimeout(()=>{b._a=0;b.textContent='다시 만들기'},3500)}
 
@@ -813,7 +813,7 @@ function saveOrder(){S.order=order?Object.assign({},order,{ad:order.ad?order.ad.
 function loadOrder(){const o=S.order;if(o)order=Object.assign({},o,{reward:20,ad:o.ad?ADDINS.find(a=>a.id===o.ad)||null:null})}
 function submitOrder(){
   if(!order)return;refreshAvg();
-  const plain=Math.hypot(avg.r-246,avg.g-245,avg.b-251)<10;
+  const plain=Math.hypot(avg.r-247,avg.g-247,avg.b-247)<10;
   const mp=mixSys?mixSys.parts:parts;
   if(plain&&!mp.length&&cur.stiff===0&&cur.mix<.05){toast('아직 아무것도 만들지 않았어요');sfx.no();return}
   const dist=Math.hypot(avg.r-order.rgb[0],avg.g-order.rgb[1],avg.b-order.rgb[2]),sc=Math.max(0,1-dist/150);
