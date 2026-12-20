@@ -704,8 +704,13 @@ function renderSlime(){
     const hd=Math.max(0,SX*Hx+SY*Hy+SZ*Hz),sp=(Math.pow(hd,52)*shine*1.15+Math.pow(hd,9)*shine*.12)*FF.spec+Math.pow(1-NZ,2)*FF.rim*.4*shine+(B3?Math.pow(hd,40)*.9+Math.pow(1-NZ,2.2)*.5:0);   // 비눗방울: 반짝임·가장자리 빛 강화
     o[q]=R_>255?255:R_;o[q+1]=G_>255?255:G_;o[q+2]=B_>255?255:B_;
     const mxc=Math.max(r,g,b),mnc=Math.min(r,g,b),sat=(mxc-mnc)/(mxc+1),ba=mat.alpha+(1-mat.alpha)*Math.min(1,sat*1.8)*(mat.glass?.4:.85);
-    o[q+3]=255*al*Math.min(1,(ba+(1-NZ)*(mat.glass?.7:1.3))*(mat.glass?1:FF.alphaMul)+(1-FF.alphaMul)*(1-NZ)*2);
-    gl[q]=gl[q+1]=gl[q+2]=255;gl[q+3]=Math.min(255,sp*255)*al}}
+    let glassVis=1;
+    if(mat.glass){   // 유리: 평소엔 완전히 투명(배경이 그대로 보임), 눌러서 생긴 자국·가장자리에서만 형태가 느껴짐
+      const dv=Math.min(1,(Math.abs(dnx)+Math.abs(dny))*1.1+Math.max(0,-D[i])*1.3+Math.max(0,D[i])*1.5);
+      const mxT=Math.max(T[q],T[q+1],T[q+2]),mnT=Math.min(T[q],T[q+1],T[q+2]),pig=Math.min(1,(mxT-mnT)/(mxT+1)*1.8)*.4;   // 색소를 넣은 곳만 색이 비침
+      glassVis=Math.min(1,.005+(PSC>1?0:(1-NZ)*.75)+dv*.85+pig);o[q+3]=255*al*glassVis}
+    else o[q+3]=255*al*Math.min(1,(ba+(1-NZ)*1.3)*FF.alphaMul+(1-FF.alphaMul)*(1-NZ)*2);
+    gl[q]=gl[q+1]=gl[q+2]=255;gl[q+3]=Math.min(255,sp*255)*al*(mat.glass?Math.min(1,glassVis*2.5):1)}}
   if(PSC>1){const cp=(arr,a,b)=>{for(let c=0;c<4;c++)arr[a*4+c]=arr[b*4+c]};
     for(const arr of[o,gl]){for(let x=0;x<HW;x++){cp(arr,x,HW+x);cp(arr,(HH-1)*HW+x,(HH-2)*HW+x)}for(let y=0;y<HH;y++){cp(arr,y*HW,y*HW+1);cp(arr,y*HW+HW-1,y*HW+HW-2)}}}
   litc.putImageData(litImg,0,0);glc.putImageData(glImg,0,0);
@@ -723,7 +728,7 @@ function renderSlime(){
   for(const p of parts)if(p.h>0)drawPart(ctx,p,px[p.k]+p.ox,py[p.k]+p.oy-p.h,t);
 }
 function draw(){
-  if(mode==='play'&&S.whitePlay!==false){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H)}else ctx.drawImage(matC,0,0);   // 만질 때는 배경을 흰색으로
+  if(mode==='play'&&S.whitePlay!==false&&!BASE().glass){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H)}else ctx.drawImage(matC,0,0);   // 만질 때는 배경을 흰색으로
   if(mode==='mix')ctx.drawImage(bowlC,0,0);
   renderSlime();
   for(const d of drops){ctx.fillStyle=d.kind==='pig'?d.col:d.kind==='act'?'#a9dcf5':'#fff';ctx.strokeStyle='rgba(0,0,0,.22)';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(d.x,d.y,8,12,0,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.arc(d.x-3,d.y-4,2.6,0,7);ctx.fill()}
