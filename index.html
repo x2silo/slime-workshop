@@ -257,9 +257,7 @@ function wet(f=520,vol=.08,dur=.14){
     const g=a.createGain(),n=a.currentTime,d=Math.max(.3,dur*1.6);
     g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(Math.max(.004,vol*.38),n+.07);g.gain.exponentialRampToValueAtTime(.0001,n+d);
     s.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s.start(n,Math.random()*.2,d+.05);
-    // 아주 작은 맑은 울림(방울 같은 소리)을 살짝 얹어 포근하게
-    const o=a.createOscillator(),og=a.createGain();o.type='sine';o.frequency.value=[784,880,988,1175][Math.random()*4|0];
-    og.gain.setValueAtTime(.0001,n);og.gain.exponentialRampToValueAtTime(Math.max(.002,vol*.06),n+.09);og.gain.exponentialRampToValueAtTime(.0001,n+d*.9);o.connect(og).connect(a.destination);o.start(n);o.stop(n+d)}catch(e){}}
+    }catch(e){}}
 // 사박: 갓 내려 쌓인 눈을 살짝 밟는 소리 (뾰족한 뽀드득이 아니라 폭신하게 눌리며 사르르 부서지는 알갱이 소리, 낮은 소리 없음)
 let lastCr=0;
 function crunch(n=5,vol=.085){
@@ -286,7 +284,7 @@ function puff(vol=.07){
   const nw=performance.now();if(S.mute||nw-lastPuff<200)return;lastPuff=nw;
   try{const a=ac(),s_=a.createBufferSource();s_.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=.45;bp.frequency.value=3000+Math.random()*600;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=1700;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5600;const g=a.createGain(),n_=a.currentTime;g.gain.setValueAtTime(.0001,n_);g.gain.exponentialRampToValueAtTime(vol*.5,n_+.08);g.gain.exponentialRampToValueAtTime(.0001,n_+.42);s_.connect(bp).connect(hp).connect(lp).connect(g).connect(a.destination);s_.start(n_,Math.random()*.1,.36)}catch(e){}}
 function tick(f=1500,v=.04){if(S.mute)return;try{const a=ac(),o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type='sine';o.frequency.setValueAtTime(f,n);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+.06);o.connect(g).connect(a.destination);o.start(n);o.stop(n+.07)}catch(e){}}
-const sfx={press:()=>crunch(BASE().powder?2:3,.032),plop:()=>wet(1100,.05,.08),coin:()=>{tick(1800);setTimeout(()=>tick(2300),70)},no:()=>wet(500,.03,.05),snap:()=>wet(1500,.1,.07),pop:()=>tick(1600,.03),reset:()=>wet(640,.07,.3)};
+const sfx={press:()=>crunch(BASE().powder?2:3,.032),plop:()=>wet(1100,.05,.08),coin:()=>{tick(1800);setTimeout(()=>tick(2300),70)},no:()=>wet(500,.03,.05),snap:()=>crunch(2,.03),pop:()=>tick(1600,.03),reset:()=>wet(640,.07,.3)};
 let toastTO;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTO);toastTO=setTimeout(()=>e.classList.remove('show'),2000)}
 
 /* ---------- 슬라임 = 알갱이 + 연결(스프링) ---------- */
@@ -330,12 +328,12 @@ function leavePlay(){
 let breaks=0;
 function physics(h){
   const st=cur.stiff,b=BASE(),g=gfun(st),mixm=mode==='mix';
-  const FM=FAM[b.m]||FAM.white,kL=(mixm?110+st*260:70+st*150)*FM.k;
-  const damp=Math.exp(-(mixm?9*FM.damp:(42+st*28)*FM.damp)*h)   // 만지기: 끈적하게 감쇠해서 튕기지 않음;
-  const homeK=mixm?16:(st<.3?2.6:st<.6?1.2:.35);
-  const yr=mixm?0:(st<.3?5:st<.6?2.5:.8);
-  const rec=mixm?3:(st<.3?.25:.08);
-  const br=mixm?1.6+2.7*g*b.str:4.5+5*g*b.str;
+  const FM=FAM[b.m]||FAM.white,kL=(mixm?110+st*260:46+st*100)*FM.k;
+  const damp=Math.exp(-(mixm?9*FM.damp:(30+st*16)*FM.damp)*h)   // 만지기: 끈적하게 감쇠해서 튕기지 않음;
+  const homeK=mixm?16:(st<.3?1.5:st<.6?.7:.25);   // 놓은 모양이 덜 되돌아와서 넓게 펴진 채 머뭄
+  const yr=mixm?0:(st<.3?6:st<.6?4:1.6);          // 잘 흘러서 고무줄처럼 쫀득하게 당겨붙지 않음
+  const rec=mixm?3:(st<.3?.1:.035);
+  const br=mixm?1.6+2.7*g*b.str:3.8+4*g*b.str;
   fx.fill(0);fy.fill(0);rat.fill(0);cnt.fill(0);
   for(let l=0;l<nl;l++){
     const a=LA[l],c=LB[l];let dx=px[c]-px[a],dy=py[c]-py[a];const len=Math.hypot(dx,dy)||.001,ratio=len/L0[l];
@@ -364,7 +362,7 @@ function physics(h){
     else{if(px[i]<0)px[i]=0;if(px[i]>W)px[i]=W;if(py[i]<0)py[i]=0;if(py[i]>H)py[i]=H}}
   // 손가락
   for(const f of fingers.values()){
-    if(f.state==='press'||f.state==='stir'){const rr=f.state==='stir'?24:f.rf*(.75+.35*f.depth);
+    if(f.state==='press'||f.state==='stir'){const rr=f.state==='stir'?24:f.rf*(.8+1.0*f.depth);
       for(let i=0;i<n;i++){if(pin[i]>=0)continue;let dx=px[i]-f.x,dy=py[i]-f.y;const d=Math.hypot(dx,dy);if(d<rr){if(d<.01){dx=1;dy=0}const dd=Math.max(d,.01);px[i]=f.x+dx/dd*rr;py[i]=f.y+dy/dd*rr;vx[i]*=.4;vy[i]*=.4}}}
     else if(f.state==='grab'){for(const q of f.grab){const i=q.i;px[i]+=(f.x+q.ox-px[i])*.6;py[i]+=(f.y+q.oy-py[i])*.6;vx[i]=vy[i]=0}}}
 }
@@ -475,8 +473,8 @@ function followHand(f,dx,dy){
   for(let i=0;i<n;i++){
     const ddx=px[i]-f.x,ddy=py[i]-f.y,w=Math.exp(-(ddx*ddx+ddy*ddy)/(FR*FR));if(w<.02)continue;
     const em=Math.min(1,Math.min(hx[i],hy[i],W-hx[i],H-hy[i])/70);   // 화면 가장자리는 붙잡아 둠(빈 곳이 안 생기게)
-    hx[i]+=dx*w*.92*em;hy[i]+=dy*w*.92*em;
-    if(pin[i]<0){px[i]+=dx*w*.5*em;py[i]+=dy*w*.5*em}}}
+    hx[i]+=dx*w*.7*em;hy[i]+=dy*w*.7*em;
+    if(pin[i]<0){px[i]+=dx*w*.38*em;py[i]+=dy*w*.38*em}}}
 function endF(e){
   const f=fingers.get(e.pointerId);if(!f)return;
   if(f.grab){for(const q of f.grab){pin[q.i]=-1;vx[q.i]=f.vx*4;vy[q.i]=f.vy*4}}
