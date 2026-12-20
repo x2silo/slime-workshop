@@ -164,13 +164,13 @@ BASES.forEach(b=>{if(b.m==='white'&&POWDER[b.name])b.powder=POWDER[b.name]});
    damp=출렁임(작을수록 많이 출렁), k=탱탱함 */
 const FAM0={contrast:1,spec:1,rim:0,sat:1,tint:[1,1,1],sss:0,damp:1,k:1,emit:0,shimmer:false,alphaMul:1,depth:0,chalk:0,lift:0};
 const FAM={
-  clear:Object.assign({},FAM0,{contrast:.95,spec:1.6,rim:.8,sat:1,tint:[.96,1,1.05],damp:.8,k:.9,alphaMul:.78}),                    // 유리처럼 맑고, 가장자리가 또렷하게 빛남
-  white:Object.assign({},FAM0,{contrast:.4,spec:.25,rim:.05,sat:1,tint:[1,.995,.975],sss:.45,damp:1,k:1,chalk:.14}),               // 우윳빛 분필처럼 포근하고 납작
+  clear:Object.assign({},FAM0,{contrast:.95,spec:1.6,rim:.8,sat:1,damp:.8,k:.9,alphaMul:.78}),                    // 유리처럼 맑고, 가장자리가 또렷하게 빛남
+  white:Object.assign({},FAM0,{contrast:.4,spec:.25,rim:.05,sat:1,sss:.45,damp:1,k:1,chalk:.14}),               // 우윳빛 분필처럼 포근하고 납작
   jelly:Object.assign({},FAM0,{contrast:.95,spec:1.9,rim:.55,sat:1.45,sss:.25,damp:.42,k:1.15,depth:.7}),                          // 속이 깊고 진한 색, 통통 튀는 출렁임
-  butter:Object.assign({},FAM0,{contrast:.35,spec:.08,rim:0,sat:1.05,tint:[1.05,1,.88],sss:.15,damp:1.8,k:.75,chalk:.05}),         // 크림처럼 묵직하고 따뜻한 노란 기
-  cloud:Object.assign({},FAM0,{contrast:.28,spec:0,rim:.08,sat:.9,tint:[1,1.005,1.014],sss:.55,damp:.7,k:.55,lift:.22}),           // 가볍고 하얗고 폭신, 느릿하게 따라옴
+  butter:Object.assign({},FAM0,{contrast:.35,spec:.08,rim:0,sat:1.05,sss:.15,damp:1.8,k:.75,chalk:.05}),         // 크림처럼 묵직하고 따뜻한 노란 기
+  cloud:Object.assign({},FAM0,{contrast:.28,spec:0,rim:.08,sat:.9,sss:.55,damp:.7,k:.55,lift:.22}),           // 가볍고 하얗고 폭신, 느릿하게 따라옴
   metal:Object.assign({},FAM0,{contrast:1.5,spec:1.8,rim:.8,sat:1,damp:1.25,k:1.4}),                                                 // 차갑고 단단한 금속, 어둡고 밝은 대비가 큼
-  glow:Object.assign({},FAM0,{contrast:.5,spec:.4,rim:.3,sat:1.2,sss:.2,damp:1,k:1,emit:.8}),                                        // 가운데에서 빛이 숨 쉬듯 번짐
+  glow:Object.assign({},FAM0,{contrast:.5,spec:.4,rim:.3,sat:1.2,sss:.2,damp:1,k:1,emit:.5}),                                        // 가운데에서 빛이 숨 쉬듯 번짐
   holo:Object.assign({},FAM0,{contrast:.9,spec:1.3,rim:.6,sat:1.1,damp:.8,k:1,shimmer:true}),                                        // 반짝이는 홀로그램 결
 };
 BASES.forEach(b=>{if(b.m==='clear'&&b.name==='유리'){b.alpha=.12;b.glass=true}});   // 유리: 속이 거의 다 비치는 투명
@@ -691,7 +691,7 @@ function renderSlime(){
     if(id==='glow'){shade=(shade*.85+.3)*(1+.1*Math.sin(t*2.2))}
     shade=B3?(shade<.68?.68:shade>1.4?1.4:shade):(shade<.72?.72:shade>1.25?1.25:shade);
     if(id!=='metal'&&id!=='glow'&&!mat.pal&&!(mat.hmode==='pearl'||mat.hmode==='opal'||mat.hmode==='bubble')){const m=(r+g+b)/3,sat0=Math.max(r,g,b)-Math.min(r,g,b),k_=sat0<14?1:1.25*FF.sat;r=m+(r-m)*k_;g=m+(g-m)*k_;b=m+(b-m)*k_}
-    if(FF.depth){const mm=(r+g+b)/3,dd=1+FF.depth*NZ,dk=1-.14*FF.depth*NZ;r=(mm+(r-mm)*dd)*dk;g=(mm+(g-mm)*dd)*dk;b=(mm+(b-mm)*dd)*dk}   // 젤리: 두꺼운 가운데가 더 깊고 진한 색
+    if(FF.depth){const mm=(r+g+b)/3,pg=Math.min(1,(Math.max(r,g,b)-Math.min(r,g,b))/40),dd=1+FF.depth*NZ*pg,dk=1-.14*FF.depth*NZ*pg;r=(mm+(r-mm)*dd)*dk;g=(mm+(g-mm)*dd)*dk;b=(mm+(b-mm)*dd)*dk}   // 젤리: 두꺼운 가운데가 더 깊고 진한 색
     if(FF.chalk||FF.lift){const cl=FF.chalk+FF.lift;r+=(255-r)*cl;g+=(255-g)*cl;b+=(255-b)*cl}   // 흰풀·구름: 분필처럼 뽀얗게
     if(FF.rim>.5){const rl=Math.pow(1-NZ,2)*(FF.rim-.4)*.5;r+=(255-r)*rl;g+=(255-g)*rl;b+=(255-b)*rl}   // 맑은 풀·젤리·금속: 가장자리 하얀 빛
     r*=FF.tint[0];g*=FF.tint[1];b*=FF.tint[2];
