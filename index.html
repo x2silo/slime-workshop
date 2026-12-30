@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>슬라임 공방</title>
 <style>
+/* 귀여운 손글씨: 온글잎 박다현체 (눈누 웹폰트) */
+@font-face{font-family:'OngleipDahyun';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/2411-3@1.0/Ownglyph_ParkDaHyun.woff2') format('woff2');font-display:swap;size-adjust:118%}
+*{font-synthesis-weight:none}
+button,input{font-family:inherit}
 :root{--ink:#2b2a2f;--paper:#efe9dc;--card:#fbf9f4;--line:#d9d0bd;--accent:#d9573b;--mute:#8a8374}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;min-height:100vh;padding:18px;display:flex;justify-content:center;align-items:flex-start}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'OngleipDahyun',"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;min-height:100vh;padding:18px;display:flex;justify-content:center;align-items:flex-start}
 #app{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;max-width:1100px;width:100%}
 #stage{position:relative;width:min(600px,100%);background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;user-select:none;-webkit-user-select:none;box-shadow:0 1px 0 #fff inset,0 10px 30px #5b4a2a1f}
 canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
