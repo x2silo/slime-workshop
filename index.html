@@ -513,7 +513,12 @@ const fPx=new Float32Array(FN),fPy=new Float32Array(FN),   // 천천히 풀리�
       fVx=new Float32Array(FN),fVy=new Float32Array(FN),
       fIx=new Float32Array(FN),fIy=new Float32Array(FN),   // 화면 위치 → 원래 위치 (그릴 때 사용)
       fUx=new Float32Array(FN),fUy=new Float32Array(FN),fHeld=new Float32Array(FN),fTmp=new Float32Array(FN);
-const Dw=new Float32Array(HW*HH),Tw=new Uint8ClampedArray(HW*HH*4),Mu=new Int16Array(HW*HH),Mv=new Int16Array(HW*HH);
+const Dw=new Float32Array(HW*HH),Tw=new Uint8ClampedArray(HW*HH*4),Mu=new Float32Array(HW*HH),Mv=new Float32Array(HW*HH),Db=new Float32Array(HW*HH);
+// 늘어나도 네모지게 깨지지 않는 부드러운 알갱이 무늬
+const NT=new Float32Array(65536);{let z=12345;for(let i=0;i<65536;i++){z=(z*1103515245+12345)%2147483648;NT[i]=z/2147483648}}
+function vn(x,y){const xi=Math.floor(x),yi=Math.floor(y);let a=x-xi,b=y-yi;a=a*a*(3-2*a);b=b*b*(3-2*b);
+  const x0=xi&255,x1=(xi+1)&255,y0=(yi&255)<<8,y1=((yi+1)&255)<<8;
+  return(NT[y0|x0]*(1-a)+NT[y0|x1]*a)*(1-b)+(NT[y1|x0]*(1-a)+NT[y1|x1]*a)*b}
 function fieldReset(){for(const a of[fPx,fPy,fEx,fEy,fVx,fVy,fIx,fIy,fUx,fUy])a.fill(0)}
 function bil(a,x,y){
   let gx=x/FG,gy=y/FG;gx=gx<0?0:gx>FW-1.001?FW-1.001:gx;gy=gy<0?0:gy>FH-1.001?FH-1.001:gy;
@@ -528,12 +533,12 @@ function fieldKick(x,y,r,pw){
     if(d<r&&d>1){const k=(1-d/r)*pw*edgeW(gx,gy);fVx[i]+=dx/d*k;fVy[i]+=dy/d*k}}}
 function fieldStep(dt){
   const FM=FAM[BASE().m]||FAM.white,st=cur.stiff;
-  const keep=Math.max(.22,Math.min(.82,.18+.25*FM.damp+st*.25));   // 끈 만큼 중 그대로 남는 비율 (버터는 많이, 젤리는 적게)
+  const keep=Math.max(.82,Math.min(.97,.82+.07*FM.damp+st*.05));   // 끈 만큼 중 그대로 남는 비율 (버터는 많이, 젤리는 적게)
   const RAD=225-st*50,R2=RAD*RAD;
   fHeld.fill(0);
   for(const f of fingers.values()){
     if(f.lx===undefined){f.lx=f.x;f.ly=f.y;f.hold=0}
-    const k=1-Math.exp(-dt*(17-st*6)),nx_=f.lx+(f.x-f.lx)*k,ny_=f.ly+(f.y-f.ly)*k,dx=nx_-f.lx,dy=ny_-f.ly;   // 손을 살짝 늦게 따라옴
+    const k=1-Math.exp(-dt*(13-st*4)),nx_=f.lx+(f.x-f.lx)*k,ny_=f.ly+(f.y-f.ly)*k,dx=nx_-f.lx,dy=ny_-f.ly;   // 손을 살짝 늦게 따라옴
     const still=f.moved<9;f.hold+=dt;
     const spread=still?70*(1.15-st)*Math.max(0,1-f.hold/1.8):0;   // 꾹 누르고 있으면 옆으로 천천히 퍼짐
     for(let i=0;i<FN;i++){
@@ -544,14 +549,14 @@ function fieldStep(dt){
       fPx[i]+=dx*w*e*keep;fPy[i]+=dy*w*e*keep;fEx[i]+=dx*w*e*(1-keep);fEy[i]+=dy*w*e*(1-keep);
       if(spread){const d=Math.sqrt(d2);if(d>3){const u=d/RAD,pr=u*(1-u)*(1-u)*6.75*spread*dt*e;fPx[i]+=rx/d*pr;fPy[i]+=ry/d*pr}}}
     f.lx=nx_;f.ly=ny_}
-  const K=72*FM.k,C=2*Math.sqrt(K)*Math.min(.9,.1+.26*FM.damp);   // 놓았을 때 말랑한 출렁임
-  const back=Math.max(0,1-(st<.3?.09:st<.6?.045:.015)*dt),rs=resetT>0?Math.exp(-dt*11):1;
+  const K=30*FM.k,C=2*Math.sqrt(K)*Math.max(1,FM.damp);   // 놓았을 때 말랑한 출렁임
+  const rs=resetT>0?Math.exp(-dt*11):1;
   const sub=Math.max(1,Math.ceil(dt*90)),h=dt/sub;
   for(let i=0;i<FN;i++){
     const free=1-Math.min(1,fHeld[i]*1.6);
     for(let j=0;j<sub;j++){fVx[i]=(fVx[i]-K*fEx[i]*free*h)*Math.exp(-C*h);fVy[i]=(fVy[i]-K*fEy[i]*free*h)*Math.exp(-C*h);fEx[i]+=fVx[i]*h*free;fEy[i]+=fVy[i]*h*free}
-    fPx[i]*=back*rs;fPy[i]*=back*rs;if(rs<1){fEx[i]*=rs;fEy[i]*=rs;fVx[i]=fVy[i]=0}}
-  const sm=Math.min(.7,dt*5);smoothField(fPx,sm);smoothField(fPy,sm);smoothField(fEx,sm);smoothField(fEy,sm);   // 주름 없이 매끄럽게
+    fPx[i]*=rs;fPy[i]*=rs;if(rs<1){fEx[i]*=rs;fEy[i]*=rs;fVx[i]=fVy[i]=0}}
+  if(fingers.size){const sm=Math.min(.3,dt*2);smoothField(fPx,sm);smoothField(fPy,sm)}   // 만지는 동안만 주름을 펴 줌 (손을 떼면 모양 그대로)
   for(let i=0;i<FN;i++){
     let ux=fPx[i]+fEx[i],uy=fPy[i]+fEy[i];const m=Math.hypot(ux,uy);
     if(m>118){const c=118/m;fPx[i]*=c;fPy[i]*=c;fEx[i]*=c;fEy[i]*=c;ux*=c;uy*=c}   // 접히지 않게 한계
@@ -565,12 +570,16 @@ function warpMaps(){
   for(let y=0;y<HH;y++){const Y=y/RS;for(let x=0;x<HW;x++){
     const X=x/RS,i=y*HW+x;
     let sx=(X-bil(fIx,X,Y))*RS,sy=(Y-bil(fIy,X,Y))*RS;
-    sx=sx<0?0:sx>HW-1.001?HW-1.001:sx;sy=sy<0?0:sy>HH-1.001?HH-1.001:sy;
+    if(sx<0)sx=-sx;if(sx>HW-1.001)sx=2*(HW-1.001)-sx;if(sy<0)sy=-sy;if(sy>HH-1.001)sy=2*(HH-1.001)-sy;
     const x0=sx|0,y0=sy|0,a=sx-x0,b=sy-y0,j=y0*HW+x0,w0=(1-a)*(1-b),w1=a*(1-b),w2=(1-a)*b,w3=a*b;
     Dw[i]=D[j]*w0+D[j+1]*w1+D[j+HW]*w2+D[j+HW+1]*w3;
     const q=j*4,q2=q+HW*4,o=i*4;
     for(let c=0;c<3;c++)Tw[o+c]=T[q+c]*w0+T[q+4+c]*w1+T[q2+c]*w2+T[q2+4+c]*w3;
-    Mu[i]=Math.round(sx);Mv[i]=Math.round(sy)}}}
+    Mu[i]=sx;Mv[i]=sy}}
+  blurD();blurD()}
+function blurD(){
+  for(let y=0;y<HH;y++)for(let x=0,i=y*HW;x<HW;x++,i++)Db[i]=(Dw[x>1?i-2:i]+Dw[x>0?i-1:i]+Dw[i]+Dw[x<HW-1?i+1:i]+Dw[x<HW-2?i+2:i])*.2;
+  for(let y=0;y<HH;y++)for(let x=0,i=y*HW;x<HW;x++,i++)Dw[i]=(Db[y>1?i-2*HW:i]+Db[y>0?i-HW:i]+Db[i]+Db[y<HH-1?i+HW:i]+Db[y<HH-2?i+2*HW:i])*.2}
 function update(dt){
   t+=dt;
   updateBubbles(dt);
@@ -735,7 +744,7 @@ function renderSlime(){
       else if(ct==='fluff'){nx+=.06*Math.sin(mu*.7+mv*.5)+.05*Math.sin(mv*.9);ny+=.06*Math.cos(mu*.6-mv*.8)}
       else if(ct==='bubble'){const bx=(mu%14)-7,by=(mv%14)-7;if(bx*bx+by*by<42){nx+=bx*.055;ny+=by*.055}}
       else if(ct==='swell'){nx+=.1*Math.sin(mu*.05+mv*.03);ny+=.1*Math.sin(mv*.045-mu*.02)}
-      else if(ct==='grain'){const h1=Math.sin(mu*12.9898+mv*78.233)*43758.5453,h2=Math.sin(mu*39.346+mv*11.135)*24634.6345;nx+=((h1-Math.floor(h1))-.5)*.26;ny+=((h2-Math.floor(h2))-.5)*.26}
+      else if(ct==='grain'){nx+=(vn(mu*.8,mv*.8)-.5)*.4;ny+=(vn(mu*.8+51,mv*.8+17)-.5)*.4}
       else if(ct==='swirl'){nx+=.12*Math.sin(mu*.07+Math.sin(mv*.05)*3);ny+=.12*Math.cos(mv*.07+Math.sin(mu*.05)*3)}
       else{nx+=.02*Math.sin(mu*.1);ny+=.02*Math.cos(mv*.1)}}
     if(id==='butter'){const tx_=mat.tex;
@@ -760,10 +769,10 @@ function renderSlime(){
       r=r*(1-k2)+ir*k2;g=g*(1-k2)+ig*k2;b=b*(1-k2)+ib*k2}
     if(id==='cloud'){r+=(255-r)*.3;g+=(255-g)*.3;b+=(255-b)*.3}
     if(mat.powder){   // 표면에 뿌려진 가루: 잔 알갱이 + 덩어리 + 흰 안개
-      const hh1=Math.sin(mu*12.9898+mv*78.233)*43758.5453,h1=hh1-Math.floor(hh1),hh2=Math.sin((mu>>1)*35.31+(mv>>1)*61.77)*24634.6345,h2=hh2-Math.floor(hh2);
+      const h1=vn(mu*.85,mv*.85),h2=vn(mu*.48+37,mv*.48+91);
       const patch=.55+.45*Math.sin(mu*.07+mv*.045)*Math.sin(mu*.035-mv*.06),wipe=DD[i]<0?1-Math.min(.35,-DD[i]*1.2):1+Math.min(.5,DD[i]*.8),dens=mat.powder*patch*wipe;   // 눌린 곳은 가루가 조금 얇아지고, 볼록한 가장자리엔 가루가 더 쌓임(없어지지는 않음)
-      let aa=0;if(h1>1-dens*.55)aa=.9;else if(h2>1-dens*.25)aa=.75;
-      if(h1<dens*.1){r*=.9;g*=.9;b*=.93}
+      const aa=Math.max(sstep(.8-dens*.3,.92-dens*.3,h1)*.85,sstep(.84-dens*.16,.95-dens*.16,h2)*.7)*Math.min(1,dens*2.2);
+      if(h1<dens*.16){r*=.93;g*=.93;b*=.95}
       const lift=(aa+dens*.12)*.78;r+=(255-r)*lift;g+=(255-g)*lift;b+=(255-b)*lift   // 255가 아니라 색을 연하게 한 쪽으로 → 고른 색에 맞는 파우더
       if(aa>0){const tint=.18;r=r*(1-tint)+(avg.r+(255-avg.r)*.55)*tint;g=g*(1-tint)+(avg.g+(255-avg.g)*.55)*tint;b=b*(1-tint)+(avg.b+(255-avg.b)*.55)*tint}}
     if(id==='metal'){const e=.5+.5*(-NX*.5-NY*.8);shade=PSC>1?.9+1.2*(e*e-.25):.12+1.5*e*e}
