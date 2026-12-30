@@ -519,7 +519,7 @@ function bil(a,x,y){
   let gx=x/FG,gy=y/FG;gx=gx<0?0:gx>FW-1.001?FW-1.001:gx;gy=gy<0?0:gy>FH-1.001?FH-1.001:gy;
   const x0=gx|0,y0=gy|0,tx_=gx-x0,ty_=gy-y0,j=y0*FW+x0;
   return(a[j]*(1-tx_)+a[j+1]*tx_)*(1-ty_)+(a[j+FW]*(1-tx_)+a[j+FW+1]*tx_)*ty_}
-function edgeW(x,y){const e=Math.min(1,Math.max(0,Math.min(x,y,W-x,H-y))/70);return e*e*(3-2*e)}
+function edgeW(x,y){const e=Math.min(1,Math.max(0,Math.min(x,y,W-x,H-y)+10)/30);return .35+.65*e*e*(3-2*e)}
 function smoothField(a,k){
   fTmp.set(a);
   for(let y=1;y<FH-1;y++)for(let x=1;x<FW-1;x++){const i=y*FW+x;a[i]=fTmp[i]+((fTmp[i-1]+fTmp[i+1]+fTmp[i-FW]+fTmp[i+FW])*.25-fTmp[i])*k}}
@@ -528,14 +528,14 @@ function fieldKick(x,y,r,pw){
     if(d<r&&d>1){const k=(1-d/r)*pw*edgeW(gx,gy);fVx[i]+=dx/d*k;fVy[i]+=dy/d*k}}}
 function fieldStep(dt){
   const FM=FAM[BASE().m]||FAM.white,st=cur.stiff;
-  const keep=Math.max(.35,Math.min(.88,.34+.3*FM.damp+st*.15));   // 끈 만큼 중 그대로 남는 비율 (버터는 많이, 젤리는 적게)
-  const RAD=150-st*40,R2=RAD*RAD;
+  const keep=Math.max(.22,Math.min(.82,.18+.25*FM.damp+st*.25));   // 끈 만큼 중 그대로 남는 비율 (버터는 많이, 젤리는 적게)
+  const RAD=225-st*50,R2=RAD*RAD;
   fHeld.fill(0);
   for(const f of fingers.values()){
     if(f.lx===undefined){f.lx=f.x;f.ly=f.y;f.hold=0}
-    const k=1-Math.exp(-dt*(20-st*6)),nx_=f.lx+(f.x-f.lx)*k,ny_=f.ly+(f.y-f.ly)*k,dx=nx_-f.lx,dy=ny_-f.ly;   // 손을 살짝 늦게 따라옴
+    const k=1-Math.exp(-dt*(17-st*6)),nx_=f.lx+(f.x-f.lx)*k,ny_=f.ly+(f.y-f.ly)*k,dx=nx_-f.lx,dy=ny_-f.ly;   // 손을 살짝 늦게 따라옴
     const still=f.moved<9;f.hold+=dt;
-    const spread=still?46*(1.15-st)*Math.max(0,1-f.hold/1.8):0;   // 꾹 누르고 있으면 옆으로 천천히 퍼짐
+    const spread=still?70*(1.15-st)*Math.max(0,1-f.hold/1.8):0;   // 꾹 누르고 있으면 옆으로 천천히 퍼짐
     for(let i=0;i<FN;i++){
       const gx=(i%FW)*FG,gy=(i/FW|0)*FG,rx=gx+fPx[i]+fEx[i]-f.lx,ry=gy+fPy[i]+fEy[i]-f.ly,d2=rx*rx+ry*ry;
       if(d2>=R2)continue;
@@ -544,17 +544,17 @@ function fieldStep(dt){
       fPx[i]+=dx*w*e*keep;fPy[i]+=dy*w*e*keep;fEx[i]+=dx*w*e*(1-keep);fEy[i]+=dy*w*e*(1-keep);
       if(spread){const d=Math.sqrt(d2);if(d>3){const u=d/RAD,pr=u*(1-u)*(1-u)*6.75*spread*dt*e;fPx[i]+=rx/d*pr;fPy[i]+=ry/d*pr}}}
     f.lx=nx_;f.ly=ny_}
-  const K=120*FM.k,C=2*Math.sqrt(K)*Math.min(.95,.16+.34*FM.damp);   // 놓았을 때 말랑한 출렁임
+  const K=72*FM.k,C=2*Math.sqrt(K)*Math.min(.9,.1+.26*FM.damp);   // 놓았을 때 말랑한 출렁임
   const back=Math.max(0,1-(st<.3?.09:st<.6?.045:.015)*dt),rs=resetT>0?Math.exp(-dt*11):1;
   const sub=Math.max(1,Math.ceil(dt*90)),h=dt/sub;
   for(let i=0;i<FN;i++){
     const free=1-Math.min(1,fHeld[i]*1.6);
     for(let j=0;j<sub;j++){fVx[i]=(fVx[i]-K*fEx[i]*free*h)*Math.exp(-C*h);fVy[i]=(fVy[i]-K*fEy[i]*free*h)*Math.exp(-C*h);fEx[i]+=fVx[i]*h*free;fEy[i]+=fVy[i]*h*free}
     fPx[i]*=back*rs;fPy[i]*=back*rs;if(rs<1){fEx[i]*=rs;fEy[i]*=rs;fVx[i]=fVy[i]=0}}
-  const sm=Math.min(.5,dt*2.2);smoothField(fPx,sm);smoothField(fPy,sm);smoothField(fEx,sm);smoothField(fEy,sm);   // 주름 없이 매끄럽게
+  const sm=Math.min(.7,dt*5);smoothField(fPx,sm);smoothField(fPy,sm);smoothField(fEx,sm);smoothField(fEy,sm);   // 주름 없이 매끄럽게
   for(let i=0;i<FN;i++){
     let ux=fPx[i]+fEx[i],uy=fPy[i]+fEy[i];const m=Math.hypot(ux,uy);
-    if(m>82){const c=82/m;fPx[i]*=c;fPy[i]*=c;fEx[i]*=c;fEy[i]*=c;ux*=c;uy*=c}   // 접히지 않게 한계
+    if(m>118){const c=118/m;fPx[i]*=c;fPy[i]*=c;fEx[i]*=c;fEy[i]*=c;ux*=c;uy*=c}   // 접히지 않게 한계
     fUx[i]=ux;fUy[i]=uy}
   for(let i=0;i<FN;i++){const X=(i%FW)*FG,Y=(i/FW|0)*FG;let ix=bil(fUx,X,Y),iy=bil(fUy,X,Y);
     for(let j=0;j<3;j++){const ax=bil(fUx,X-ix,Y-iy),ay=bil(fUy,X-ix,Y-iy);ix=(ix+ax)*.5;iy=(iy+ay)*.5}
@@ -578,7 +578,7 @@ function update(dt){
   for(const f of fingers.values()){
     if(f.state==='press'){f.depth=Math.min(1,f.depth+dt*3.5);
       if(mode==='play'){const X=f.lx===undefined?f.x:f.lx,Y=f.ly===undefined?f.y:f.ly,moving=f.moved>9;
-        stamp(X-bil(fIx,X,Y),Y-bil(fIy,X,Y),f.rf*(moving?1.15:.9+.35*f.depth),moving?.1:f.depth*.75)}   // 끌면 얕은 손길 자국
+        if(!moving)stamp(X-bil(fIx,X,Y),Y-bil(fIy,X,Y),f.rf*(.9+.35*f.depth),f.depth*.6)}   // 가만히 누를 때만 자국
       else stamp(f.x,f.y,f.rf*(.9+.35*f.depth),f.depth)}
     if(f.state==='grab'){f.gt+=dt;for(const q of f.grab){const k=1-(1-.8)*Math.min(1,f.gt*1.6);q.ox=q.o0x*k;q.oy=q.o0y*k}}}
   // 물리
