@@ -317,6 +317,7 @@ function buildSlime(kind){
 function packSys(){return{n,hx0,hy0,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl,LA,LB,L0,LR,LL,LRT,parts,spc,r0c}}
 function unpackSys(o){({n,hx0,hy0,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl,LA,LB,L0,LR,LL,LRT,parts,spc,r0c}=o);PSC=1}
 function enterPlay(){
+  fieldReset();
   extendTex();
   mixSys=packSys();
   buildSlime('play');
@@ -327,6 +328,7 @@ function enterPlay(){
   for(const p0 of src)for(let c=0;c<per;c++)parts.push(mkPartAt(p0.sp,Math.random()*W,Math.random()*H));
   D.fill(0)}
 function leavePlay(){
+  fieldReset();
   if(mixSys){unpackSys(mixSys);mixSys=null}
   texSrc=pcv;texDirty=true;D.fill(0)}
 let breaks=0;
@@ -450,7 +452,7 @@ function star4(c,x,y,s){c.beginPath();c.moveTo(x,y-s);c.lineTo(x+s*.3,y-s*.3);c.
 
 /* ---------- 입력 : 마우스·터치 공용 (손가락마다 따로) ---------- */
 function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
-function onSlime(x,y,m=8){for(let i=0;i<n;i++){const r=rad[i]+m;if((px[i]-x)**2+(py[i]-y)**2<r*r)return true}return false}
+function onSlime(x,y,m=8){if(mode==='play')return true;for(let i=0;i<n;i++){const r=rad[i]+m;if((px[i]-x)**2+(py[i]-y)**2<r*r)return true}return false}
 function startGrab(f){
   const rg=Math.max((f.touch?26:22)*PSC,spc*2.3),list=[];
   for(let i=0;i<n;i++){if(pin[i]>=0)continue;const dx=px[i]-f.x,dy=py[i]-f.y;if(dx*dx+dy*dy<rg*rg)list.push({i,ox:dx,oy:dy,o0x:dx,o0y:dy})}
@@ -471,7 +473,7 @@ cv.addEventListener('pointermove',e=>{
   if(f.state==='grab'&&mode==='play')followHand(f,x-f.x,y-f.y);
   if(f.state==='stir')mixDrag(f.x,f.y,x,y);
   f.x=x;f.y=y;f.moved=Math.max(f.moved,Math.hypot(x-f.sx,y-f.sy));
-  if(mode==='play'&&(f.state==='press'&&f.moved>9||f.state==='idle'&&f.moved>2))startGrab(f)});
+  });
 function followHand(f,dx,dy){
   const FR=150*PSC/1.7;   // 손 주변 이 정도 범위의 슬라임이 같이 따라옴
   for(let i=0;i<n;i++){
@@ -504,16 +506,85 @@ function mixDrag(x0,y0,x1,y1){
 let mixSnd=0,snapCd=0,crkCd=0;
 
 /* ---------- 업데이트 ---------- */
+/* ---------- 만지기: 끊김 없이 흐르는 변형장 (색·무늬·자국·파츠가 손을 따라 함께 움직임) ---------- */
+const FG=15,FW=Math.ceil(W/FG)+1,FH=Math.ceil(H/FG)+1,FN=FW*FH;
+const fPx=new Float32Array(FN),fPy=new Float32Array(FN),   // 천천히 풀리는 '남는' 변형
+      fEx=new Float32Array(FN),fEy=new Float32Array(FN),   // 놓으면 말랑하게 되돌아오는 변형
+      fVx=new Float32Array(FN),fVy=new Float32Array(FN),
+      fIx=new Float32Array(FN),fIy=new Float32Array(FN),   // 화면 위치 → 원래 위치 (그릴 때 사용)
+      fUx=new Float32Array(FN),fUy=new Float32Array(FN),fHeld=new Float32Array(FN),fTmp=new Float32Array(FN);
+const Dw=new Float32Array(HW*HH),Tw=new Uint8ClampedArray(HW*HH*4),Mu=new Int16Array(HW*HH),Mv=new Int16Array(HW*HH);
+function fieldReset(){for(const a of[fPx,fPy,fEx,fEy,fVx,fVy,fIx,fIy,fUx,fUy])a.fill(0)}
+function bil(a,x,y){
+  let gx=x/FG,gy=y/FG;gx=gx<0?0:gx>FW-1.001?FW-1.001:gx;gy=gy<0?0:gy>FH-1.001?FH-1.001:gy;
+  const x0=gx|0,y0=gy|0,tx_=gx-x0,ty_=gy-y0,j=y0*FW+x0;
+  return(a[j]*(1-tx_)+a[j+1]*tx_)*(1-ty_)+(a[j+FW]*(1-tx_)+a[j+FW+1]*tx_)*ty_}
+function edgeW(x,y){const e=Math.min(1,Math.max(0,Math.min(x,y,W-x,H-y))/70);return e*e*(3-2*e)}
+function smoothField(a,k){
+  fTmp.set(a);
+  for(let y=1;y<FH-1;y++)for(let x=1;x<FW-1;x++){const i=y*FW+x;a[i]=fTmp[i]+((fTmp[i-1]+fTmp[i+1]+fTmp[i-FW]+fTmp[i+FW])*.25-fTmp[i])*k}}
+function fieldKick(x,y,r,pw){
+  for(let i=0;i<FN;i++){const gx=(i%FW)*FG,gy=(i/FW|0)*FG,dx=gx+fUx[i]-x,dy=gy+fUy[i]-y,d=Math.hypot(dx,dy);
+    if(d<r&&d>1){const k=(1-d/r)*pw*edgeW(gx,gy);fVx[i]+=dx/d*k;fVy[i]+=dy/d*k}}}
+function fieldStep(dt){
+  const FM=FAM[BASE().m]||FAM.white,st=cur.stiff;
+  const keep=Math.max(.35,Math.min(.88,.34+.3*FM.damp+st*.15));   // 끈 만큼 중 그대로 남는 비율 (버터는 많이, 젤리는 적게)
+  const RAD=150-st*40,R2=RAD*RAD;
+  fHeld.fill(0);
+  for(const f of fingers.values()){
+    if(f.lx===undefined){f.lx=f.x;f.ly=f.y;f.hold=0}
+    const k=1-Math.exp(-dt*(20-st*6)),nx_=f.lx+(f.x-f.lx)*k,ny_=f.ly+(f.y-f.ly)*k,dx=nx_-f.lx,dy=ny_-f.ly;   // 손을 살짝 늦게 따라옴
+    const still=f.moved<9;f.hold+=dt;
+    const spread=still?46*(1.15-st)*Math.max(0,1-f.hold/1.8):0;   // 꾹 누르고 있으면 옆으로 천천히 퍼짐
+    for(let i=0;i<FN;i++){
+      const gx=(i%FW)*FG,gy=(i/FW|0)*FG,rx=gx+fPx[i]+fEx[i]-f.lx,ry=gy+fPy[i]+fEy[i]-f.ly,d2=rx*rx+ry*ry;
+      if(d2>=R2)continue;
+      const q=1-d2/R2,w=q*q,e=edgeW(gx,gy);
+      if(w>fHeld[i])fHeld[i]=w;
+      fPx[i]+=dx*w*e*keep;fPy[i]+=dy*w*e*keep;fEx[i]+=dx*w*e*(1-keep);fEy[i]+=dy*w*e*(1-keep);
+      if(spread){const d=Math.sqrt(d2);if(d>3){const u=d/RAD,pr=u*(1-u)*(1-u)*6.75*spread*dt*e;fPx[i]+=rx/d*pr;fPy[i]+=ry/d*pr}}}
+    f.lx=nx_;f.ly=ny_}
+  const K=120*FM.k,C=2*Math.sqrt(K)*Math.min(.95,.16+.34*FM.damp);   // 놓았을 때 말랑한 출렁임
+  const back=Math.max(0,1-(st<.3?.09:st<.6?.045:.015)*dt),rs=resetT>0?Math.exp(-dt*11):1;
+  const sub=Math.max(1,Math.ceil(dt*90)),h=dt/sub;
+  for(let i=0;i<FN;i++){
+    const free=1-Math.min(1,fHeld[i]*1.6);
+    for(let j=0;j<sub;j++){fVx[i]=(fVx[i]-K*fEx[i]*free*h)*Math.exp(-C*h);fVy[i]=(fVy[i]-K*fEy[i]*free*h)*Math.exp(-C*h);fEx[i]+=fVx[i]*h*free;fEy[i]+=fVy[i]*h*free}
+    fPx[i]*=back*rs;fPy[i]*=back*rs;if(rs<1){fEx[i]*=rs;fEy[i]*=rs;fVx[i]=fVy[i]=0}}
+  const sm=Math.min(.5,dt*2.2);smoothField(fPx,sm);smoothField(fPy,sm);smoothField(fEx,sm);smoothField(fEy,sm);   // 주름 없이 매끄럽게
+  for(let i=0;i<FN;i++){
+    let ux=fPx[i]+fEx[i],uy=fPy[i]+fEy[i];const m=Math.hypot(ux,uy);
+    if(m>82){const c=82/m;fPx[i]*=c;fPy[i]*=c;fEx[i]*=c;fEy[i]*=c;ux*=c;uy*=c}   // 접히지 않게 한계
+    fUx[i]=ux;fUy[i]=uy}
+  for(let i=0;i<FN;i++){const X=(i%FW)*FG,Y=(i/FW|0)*FG;let ix=bil(fUx,X,Y),iy=bil(fUy,X,Y);
+    for(let j=0;j<3;j++){const ax=bil(fUx,X-ix,Y-iy),ay=bil(fUy,X-ix,Y-iy);ix=(ix+ax)*.5;iy=(iy+ay)*.5}
+    fIx[i]=ix;fIy[i]=iy}
+  for(let i=0;i<n;i++){px[i]=hx0[i]+bil(fUx,hx0[i],hy0[i]);py[i]=hy0[i]+bil(fUy,hx0[i],hy0[i]);vx[i]=vy[i]=0}}
+// 무늬·색·자국을 변형에 맞춰 옮겨 놓기
+function warpMaps(){
+  for(let y=0;y<HH;y++){const Y=y/RS;for(let x=0;x<HW;x++){
+    const X=x/RS,i=y*HW+x;
+    let sx=(X-bil(fIx,X,Y))*RS,sy=(Y-bil(fIy,X,Y))*RS;
+    sx=sx<0?0:sx>HW-1.001?HW-1.001:sx;sy=sy<0?0:sy>HH-1.001?HH-1.001:sy;
+    const x0=sx|0,y0=sy|0,a=sx-x0,b=sy-y0,j=y0*HW+x0,w0=(1-a)*(1-b),w1=a*(1-b),w2=(1-a)*b,w3=a*b;
+    Dw[i]=D[j]*w0+D[j+1]*w1+D[j+HW]*w2+D[j+HW+1]*w3;
+    const q=j*4,q2=q+HW*4,o=i*4;
+    for(let c=0;c<3;c++)Tw[o+c]=T[q+c]*w0+T[q+4+c]*w1+T[q2+c]*w2+T[q2+4+c]*w3;
+    Mu[i]=Math.round(sx);Mv[i]=Math.round(sy)}}}
 function update(dt){
   t+=dt;
   updateBubbles(dt);
   // 손가락 상태
   for(const f of fingers.values()){
-    if(f.state==='press'){f.depth=Math.min(1,f.depth+dt*3.5);stamp(f.x,f.y,f.rf*(.9+.35*f.depth),f.depth)}
+    if(f.state==='press'){f.depth=Math.min(1,f.depth+dt*3.5);
+      if(mode==='play'){const X=f.lx===undefined?f.x:f.lx,Y=f.ly===undefined?f.y:f.ly,moving=f.moved>9;
+        stamp(X-bil(fIx,X,Y),Y-bil(fIy,X,Y),f.rf*(moving?1.15:.9+.35*f.depth),moving?.1:f.depth*.75)}   // 끌면 얕은 손길 자국
+      else stamp(f.x,f.y,f.rf*(.9+.35*f.depth),f.depth)}
     if(f.state==='grab'){f.gt+=dt;for(const q of f.grab){const k=1-(1-.8)*Math.min(1,f.gt*1.6);q.ox=q.o0x*k;q.oy=q.o0y*k}}}
   // 물리
   breaks=0;let rem=Math.min(dt,.05);
-  while(rem>0){const s=Math.min(1/80,rem);physics(s);rem-=s}
+  if(mode==='play')fieldStep(Math.min(dt,.05));
+  else while(rem>0){const s=Math.min(1/80,rem);physics(s);rem-=s}
   let pulling=false;for(const f of fingers.values())if(f.state==='grab')pulling=true;
   if(breaks&&pulling&&snapCd<=0){sfx.snap();snapCd=.25}snapCd-=dt;
   if(pulling){crkCd-=dt;let mr=1;for(let l=0;l<nl;l++)if(LRT[l]>mr)mr=LRT[l];if(mr>1.5&&crkCd<=0){crkCd=.09}}
@@ -585,7 +656,7 @@ function popSound(){
   try{const a=ac(),s_=a.createBufferSource();s_.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.1;bp.frequency.value=2300+Math.random()*900;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=900;const g=a.createGain(),n_=a.currentTime;g.gain.setValueAtTime(.0001,n_);g.gain.exponentialRampToValueAtTime(.16,n_+.004);g.gain.exponentialRampToValueAtTime(.0001,n_+.07);s_.connect(bp).connect(hp).connect(g).connect(a.destination);s_.start(n_,Math.random()*.2,.09)}catch(e){}}
 function popBubble(b){
   if(b.state!=='alive'&&b.state!=='grow')return false;b.state='pop';b.t=0;popSound();
-  const[x,y]=bubPos(b,t);                       // 터질 때 주변 슬라임이 살짝 출렁
+  const[x,y]=bubPos(b,t);if(mode==='play')fieldKick(x,y,b.br*2,90);                       // 터질 때 주변 슬라임이 살짝 출렁
   for(let i=0;i<n;i++){const dx=px[i]-x,dy=py[i]-y,d=Math.hypot(dx,dy);if(d<b.br*1.7&&d>1){const k=(1-d/(b.br*1.7))*55;vx[i]+=dx/d*k;vy[i]+=dy/d*k}}
   return true}
 function popAt(x,y){   // 누른 곳에 방울이 있으면 터뜨림
@@ -629,8 +700,10 @@ let T=null;
 function renderSlime(){
   // 1) 실루엣 (알갱이 + 늘어난 연결)
   mkc.clearRect(0,0,HW,HH);mkc.fillStyle='#fff';mkc.strokeStyle='#fff';mkc.lineCap='round';
+  if(PSC>1)mkc.fillRect(0,0,HW,HH);else{
   mkc.beginPath();for(let i=0;i<n;i++){const r=rad[i]*RS,x=px[i]*RS;mkc.moveTo(x+r,py[i]*RS);mkc.arc(x,py[i]*RS,r,0,6.2832)}mkc.fill();
   for(let l=0;l<nl;l++){const r=LRT[l];if(LL[l]&&r>1.2){mkc.lineWidth=Math.max(5*PSC,r0c*2/Math.pow(r,1.1))*RS;mkc.beginPath();mkc.moveTo(px[LA[l]]*RS,py[LA[l]]*RS);mkc.lineTo(px[LB[l]]*RS,py[LB[l]]*RS);mkc.stroke()}}
+  }
   // 2) 부드럽게 만들기
   blc.clearRect(0,0,HW,HH);if(FILT)blc.filter='blur(2px)';blc.drawImage(mk,0,0);if(FILT)blc.filter='none';
   dmc.clearRect(0,0,DW,DH);if(FILT)dmc.filter='blur('+(BASE().hmode==='bubble'?7:4)+'px)';dmc.drawImage(mk,0,0,DW,DH);if(FILT)dmc.filter='none';
@@ -638,6 +711,7 @@ function renderSlime(){
   for(let i=0;i<DW*DH;i++)dh[i]=Dm[i*4+3]/255;
   for(let y=1;y<DH-1;y++)for(let x=1;x<DW-1;x++){const i=y*DW+x;dgx[i]=(dh[i+1]-dh[i-1])*.5;dgy[i]=(dh[i+DW]-dh[i-DW])*.5}
   if(texDirty){txc.drawImage(texSrc,0,0,HW,HH);T=txc.getImageData(0,0,HW,HH).data;texDirty=false}
+  const warp=PSC>1;if(warp)warpMaps();const DD=warp?Dw:D,TT=warp?Tw:T;
   // 3) 픽셀 조명
   const o=litImg.data,gl=glImg.data,mat=BASE(),id=mat.m,shine=mat.shine,tn=mat.tn,tk=id==='metal'?.9:id==='holo'?.12:id==='glow'?.55:.6;
   const Lx=-.45,Ly=-.6,Lz=.66,Hx0=Lx,Hy0=Ly,Hz0=Lz+1,hl=Math.hypot(Hx0,Hy0,Hz0),Hx=Hx0/hl,Hy=Hy0/hl,Hz=Hz0/hl;
@@ -652,28 +726,29 @@ function renderSlime(){
     const fxx=x*sx,fyy=y*sy,x0=fxx|0,y0=fyy|0,tx_=fxx-x0,ty_=fyy-y0,j=y0*DW+x0;
     const gxD=(dgx[j]*(1-tx_)+dgx[j+1]*tx_)*(1-ty_)+(dgx[j+DW]*(1-tx_)+dgx[j+DW+1]*tx_)*ty_;
     const gyD=(dgy[j]*(1-tx_)+dgy[j+1]*tx_)*(1-ty_)+(dgy[j+DW]*(1-tx_)+dgy[j+DW+1]*tx_)*ty_;
-    const dnx=-(D[i+1]-D[i-1])*.5*34,dny=-(D[i+HW]-D[i-HW])*.5*34;let nx=-(gxF*(B3?3.2:2.1)+gxD*DS*ek),ny=-(gyF*(B3?3.2:2.1)+gyD*DS*ek);
-    if(PSC>1){nx+=Math.sin(x*.045+y*.02)*.06;ny+=Math.cos(y*.04-x*.025)*.06}
-    if(PSC>1&&id==='metal'){nx+=Math.sin(x*.012+y*.008)*.27;ny+=Math.cos(y*.011-x*.007)*.27}   // 만지기에서 메탈이 납작하고 진하게 보이지 않도록 넓은 빛 번짐
+    const dnx=-(DD[i+1]-DD[i-1])*.5*34,dny=-(DD[i+HW]-DD[i-HW])*.5*34;let nx=-(gxF*(B3?3.2:2.1)+gxD*DS*ek),ny=-(gyF*(B3?3.2:2.1)+gyD*DS*ek);
+    const mu=warp?Mu[i]:x,mv=warp?Mv[i]:y;
+    if(PSC>1){nx+=Math.sin(mu*.045+mv*.02)*.06;ny+=Math.cos(mv*.04-mu*.025)*.06}
+    if(PSC>1&&id==='metal'){nx+=Math.sin(mu*.012+mv*.008)*.27;ny+=Math.cos(mv*.011-mu*.007)*.27}   // 만지기에서 메탈이 납작하고 진하게 보이지 않도록 넓은 빛 번짐
     if(id==='cloud'){const ct=mat.tex;
-      if(ct==='puff'){nx+=Math.sin(x*.33+y*.17)*.2+Math.sin(y*.5)*.1;ny+=Math.cos(x*.21-y*.31)*.2}
-      else if(ct==='fluff'){nx+=.06*Math.sin(x*.7+y*.5)+.05*Math.sin(y*.9);ny+=.06*Math.cos(x*.6-y*.8)}
-      else if(ct==='bubble'){const bx=(x%14)-7,by=(y%14)-7;if(bx*bx+by*by<42){nx+=bx*.055;ny+=by*.055}}
-      else if(ct==='swell'){nx+=.1*Math.sin(x*.05+y*.03);ny+=.1*Math.sin(y*.045-x*.02)}
-      else if(ct==='grain'){const h1=Math.sin(x*12.9898+y*78.233)*43758.5453,h2=Math.sin(x*39.346+y*11.135)*24634.6345;nx+=((h1-Math.floor(h1))-.5)*.26;ny+=((h2-Math.floor(h2))-.5)*.26}
-      else if(ct==='swirl'){nx+=.12*Math.sin(x*.07+Math.sin(y*.05)*3);ny+=.12*Math.cos(y*.07+Math.sin(x*.05)*3)}
-      else{nx+=.02*Math.sin(x*.1);ny+=.02*Math.cos(y*.1)}}
+      if(ct==='puff'){nx+=Math.sin(mu*.33+mv*.17)*.2+Math.sin(mv*.5)*.1;ny+=Math.cos(mu*.21-mv*.31)*.2}
+      else if(ct==='fluff'){nx+=.06*Math.sin(mu*.7+mv*.5)+.05*Math.sin(mv*.9);ny+=.06*Math.cos(mu*.6-mv*.8)}
+      else if(ct==='bubble'){const bx=(mu%14)-7,by=(mv%14)-7;if(bx*bx+by*by<42){nx+=bx*.055;ny+=by*.055}}
+      else if(ct==='swell'){nx+=.1*Math.sin(mu*.05+mv*.03);ny+=.1*Math.sin(mv*.045-mu*.02)}
+      else if(ct==='grain'){const h1=Math.sin(mu*12.9898+mv*78.233)*43758.5453,h2=Math.sin(mu*39.346+mv*11.135)*24634.6345;nx+=((h1-Math.floor(h1))-.5)*.26;ny+=((h2-Math.floor(h2))-.5)*.26}
+      else if(ct==='swirl'){nx+=.12*Math.sin(mu*.07+Math.sin(mv*.05)*3);ny+=.12*Math.cos(mv*.07+Math.sin(mu*.05)*3)}
+      else{nx+=.02*Math.sin(mu*.1);ny+=.02*Math.cos(mv*.1)}}
     if(id==='butter'){const tx_=mat.tex;
-      if(tx_==='ridge')ny+=.11*Math.sin(y*.95+Math.sin(x*.06)*4);
-      else if(tx_==='fine')ny+=.07*Math.sin(y*1.9+Math.sin(x*.1)*3);
-      else if(tx_==='coarse')ny+=.17*Math.sin(y*.6+Math.sin(x*.04)*5);
-      else if(tx_==='vertical')nx+=.1*Math.sin(x*.9+Math.sin(y*.05)*4);
-      else if(tx_==='wave'){const w=.09*Math.sin((x+y)*.7);nx+=w;ny+=w}
-      else if(tx_==='spongy'){nx+=.12*Math.sin(x*1.1)*Math.sin(y*1.1);ny+=.12*Math.cos(x*1.1)*Math.cos(y*1.1)}}
+      if(tx_==='ridge')ny+=.11*Math.sin(mv*.95+Math.sin(mu*.06)*4);
+      else if(tx_==='fine')ny+=.07*Math.sin(mv*1.9+Math.sin(mu*.1)*3);
+      else if(tx_==='coarse')ny+=.17*Math.sin(mv*.6+Math.sin(mu*.04)*5);
+      else if(tx_==='vertical')nx+=.1*Math.sin(mu*.9+Math.sin(mv*.05)*4);
+      else if(tx_==='wave'){const w=.09*Math.sin((mu+mv)*.7);nx+=w;ny+=w}
+      else if(tx_==='spongy'){nx+=.12*Math.sin(mu*1.1)*Math.sin(mv*1.1);ny+=.12*Math.cos(mu*1.1)*Math.cos(mv*1.1)}}
     const nl=1/Math.sqrt(nx*nx+ny*ny+1),NX=nx*nl,NY=ny*nl,NZ=nl;
     const lam=NX*Lx+NY*Ly+NZ*Lz;let shade=1+(B3?.85:.5*FF.contrast)*(lam-.66)+(dnx*Lx+dny*Ly)*.5;// 자국 음영은 밝고 어두운 쪽이 상쇄되게(평균 0)
     const sx_=nx+dnx,sy_=ny+dny,sl_=1/Math.sqrt(sx_*sx_+sy_*sy_+1),SX=sx_*sl_,SY=sy_*sl_,SZ=sl_;
-    let r=T[q]*(1-tk+tk*tn[0]/255),g=T[q+1]*(1-tk+tk*tn[1]/255),b=T[q+2]*(1-tk+tk*tn[2]/255);
+    let r=TT[q]*(1-tk+tk*tn[0]/255),g=TT[q+1]*(1-tk+tk*tn[1]/255),b=TT[q+2]*(1-tk+tk*tn[2]/255);
     if(id==='holo'){
       const f0=(NX*3.2+NY*2.4+x*.012+t*.25)/6.283,hh=f0*6.283;let ir=127+127*Math.sin(hh),ig=127+127*Math.sin(hh+2.1),ib=127+127*Math.sin(hh+4.2),k2=.45;const hm=mat.hmode;
       if(mat.pal){const q_=palMix(mat.pal,f0);ir=q_[0];ig=q_[1];ib=q_[2];k2=mat.k2}
@@ -685,8 +760,8 @@ function renderSlime(){
       r=r*(1-k2)+ir*k2;g=g*(1-k2)+ig*k2;b=b*(1-k2)+ib*k2}
     if(id==='cloud'){r+=(255-r)*.3;g+=(255-g)*.3;b+=(255-b)*.3}
     if(mat.powder){   // 표면에 뿌려진 가루: 잔 알갱이 + 덩어리 + 흰 안개
-      const hh1=Math.sin(x*12.9898+y*78.233)*43758.5453,h1=hh1-Math.floor(hh1),hh2=Math.sin((x>>1)*35.31+(y>>1)*61.77)*24634.6345,h2=hh2-Math.floor(hh2);
-      const patch=.55+.45*Math.sin(x*.07+y*.045)*Math.sin(x*.035-y*.06),wipe=D[i]<0?1-Math.min(.35,-D[i]*1.2):1+Math.min(.5,D[i]*.8),dens=mat.powder*patch*wipe;   // 눌린 곳은 가루가 조금 얇아지고, 볼록한 가장자리엔 가루가 더 쌓임(없어지지는 않음)
+      const hh1=Math.sin(mu*12.9898+mv*78.233)*43758.5453,h1=hh1-Math.floor(hh1),hh2=Math.sin((mu>>1)*35.31+(mv>>1)*61.77)*24634.6345,h2=hh2-Math.floor(hh2);
+      const patch=.55+.45*Math.sin(mu*.07+mv*.045)*Math.sin(mu*.035-mv*.06),wipe=DD[i]<0?1-Math.min(.35,-DD[i]*1.2):1+Math.min(.5,DD[i]*.8),dens=mat.powder*patch*wipe;   // 눌린 곳은 가루가 조금 얇아지고, 볼록한 가장자리엔 가루가 더 쌓임(없어지지는 않음)
       let aa=0;if(h1>1-dens*.55)aa=.9;else if(h2>1-dens*.25)aa=.75;
       if(h1<dens*.1){r*=.9;g*=.9;b*=.93}
       const lift=(aa+dens*.12)*.78;r+=(255-r)*lift;g+=(255-g)*lift;b+=(255-b)*lift   // 255가 아니라 색을 연하게 한 쪽으로 → 고른 색에 맞는 파우더
@@ -708,8 +783,8 @@ function renderSlime(){
     const mxc=Math.max(r,g,b),mnc=Math.min(r,g,b),sat=(mxc-mnc)/(mxc+1),ba=mat.alpha+(1-mat.alpha)*Math.min(1,sat*1.8)*(mat.glass?.4:.85);
     let glassVis=1;
     if(mat.glass){   // 유리: 평소엔 완전히 투명(배경이 그대로 보임), 눌러서 생긴 자국·가장자리에서만 형태가 느껴짐
-      const dv=Math.min(1,(Math.abs(dnx)+Math.abs(dny))*1.1+Math.max(0,-D[i])*1.3+Math.max(0,D[i])*1.5);
-      const mxT=Math.max(T[q],T[q+1],T[q+2]),mnT=Math.min(T[q],T[q+1],T[q+2]),pig=Math.min(1,(mxT-mnT)/(mxT+1)*1.8)*.4;   // 색소를 넣은 곳만 색이 비침
+      const dv=Math.min(1,(Math.abs(dnx)+Math.abs(dny))*1.1+Math.max(0,-DD[i])*1.3+Math.max(0,DD[i])*1.5);
+      const mxT=Math.max(TT[q],TT[q+1],TT[q+2]),mnT=Math.min(TT[q],TT[q+1],TT[q+2]),pig=Math.min(1,(mxT-mnT)/(mxT+1)*1.8)*.4;   // 색소를 넣은 곳만 색이 비침
       glassVis=Math.min(1,.005+(PSC>1?0:(1-NZ)*.75)+dv*.85+pig);o[q+3]=255*al*glassVis}
     else o[q+3]=255*al*Math.min(1,(ba+(1-NZ)*1.3)*FF.alphaMul+(1-FF.alphaMul)*(1-NZ)*2);
     gl[q]=gl[q+1]=gl[q+2]=255;gl[q+3]=Math.min(255,sp*255)*al*(mat.glass?Math.min(1,glassVis*2.5):1)}}
