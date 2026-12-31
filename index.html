@@ -462,14 +462,14 @@ cv.addEventListener('pointerdown',e=>{
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const[x,y]=pos(e),touch=e.pointerType==='touch';
   const f={id:e.pointerId,x,y,sx:x,sy:y,px:x,py:y,vx:0,vy:0,moved:0,state:'idle',depth:0,touch,rf:(touch?24:18)*PSC,grab:null,sn:0};
-  fingers.set(e.pointerId,f);popAt(x,y);
+  f.force=forceOf(e);fingers.set(e.pointerId,f);popAt(x,y);
   if(mode==='mix'){f.state='stir';refreshAvg()}
   else if(onSlime(x,y)){f.state='press';sfx.press()}
   else f.state='idle'});
 cv.addEventListener('pointermove',e=>{
   const[x,y]=pos(e);hover.x=x;hover.y=y;hover.on=e.pointerType==='mouse';
   const f=fingers.get(e.pointerId);if(!f)return;
-  f.vx=x-f.x;f.vy=y-f.y;popAt(x,y);
+  f.vx=x-f.x;f.vy=y-f.y;{const v=forceOf(e);if(v!==null)f.force=Math.max(f.force||0,v)}popAt(x,y);
   if(f.state==='grab'&&mode==='play')followHand(f,x-f.x,y-f.y);
   if(f.state==='stir')mixDrag(f.x,f.y,x,y);
   f.x=x;f.y=y;f.moved=Math.max(f.moved,Math.hypot(x-f.sx,y-f.sy));
@@ -485,7 +485,7 @@ function endF(e){
   const f=fingers.get(e.pointerId);if(!f)return;
   if(f.grab){for(const q of f.grab){pin[q.i]=-1;vx[q.i]=f.vx*4;vy[q.i]=f.vy*4}}
 
-  if(mode==='play'&&f.state==='press'&&f.moved<=9)pressStamp(f.x,f.y,f.rf*.95,Math.max(.8,f.depth));   // 톡 눌러도 자국이 남음
+  if(mode==='play'&&f.state==='press'&&f.moved<=9){pressByForce(f);pressByForce(f)}   // 톡 눌러도 자국이 남음
   fingers.delete(e.pointerId);if(mode==='mix')refreshAvg()}
 cv.addEventListener('pointerup',endF);cv.addEventListener('pointercancel',endF);
 cv.addEventListener('pointerleave',()=>hover.on=false);
@@ -534,13 +534,35 @@ function fieldKick(x,y,r,pw){
     if(d<r&&d>1){const k=(1-d/r)*pw*edgeW(gx,gy);fVx[i]+=dx/d*k;fVy[i]+=dy/d*k}}}
 // 화면에서 누른 그대로(동그랗게) 자국을 남김: 슬라임이 이미 늘어나 있어도 모양이 일그러지지 않음
 function pressStamp(X,Y,r,depth){
-  const ext=r*1.45,sx=X-bil(fIx,X,Y),sy=Y-bil(fIy,X,Y),reach=ext*2;
+  const ext=r*1.45,sx=X-bil(fIx,X,Y),sy=Y-bil(fIy,X,Y),reach=ext*1.7;
   const x0=Math.max(1,(sx-reach)*RS|0),x1=Math.min(HW-2,(sx+reach)*RS|0),y0=Math.max(1,(sy-reach)*RS|0),y1=Math.min(HH-2,(sy+reach)*RS|0);
   for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++){
     const mx_=xx/RS,my_=yy/RS,d=Math.hypot(mx_+bil(fUx,mx_,my_)-X,my_+bil(fUy,mx_,my_)-Y);if(d>=ext)continue;
     const i=yy*HW+xx;
     if(d<r){const u=d/r,tg=-depth*.8*(1-u*u)*(1-u*u*.35);if(tg<D[i])D[i]+=(tg-D[i])*.45}
     else{const u=(d-r)/(ext-r),tg=depth*.14*Math.sin(Math.PI*u);if(tg>D[i]&&D[i]>=0)D[i]+=(tg-D[i])*.3}}}
+// 누르는 세기(0~1): 오래 누르는 것과 상관없이, 기기가 알려주는 힘·손가락이 눌려 넓어진 면적으로만 정함
+let cLo=0,cHi=0;   // 이 사람 손가락의 가장 좁은/넓은 접촉 크기 (쓰면서 익힘)
+function areaForce(w){
+  if(!(w>2))return null;
+  cLo=cLo?Math.min(cLo,w):w;cHi=Math.max(cHi,w);
+  const lo=Math.min(cLo,30),hi=Math.max(cHi,lo*2.2);return Math.min(1,Math.max(0,(w-lo)/(hi-lo)))}
+function forceOf(e){
+  const p=e.pressure;let v=null;
+  if(p>0&&p!==.5&&p<1)v=Math.min(1,p*1.3);
+  if(e.pointerType==='touch'){const a=areaForce(Math.max(e.width||0,e.height||0));if(a!==null)v=Math.max(v||0,a)}
+  return v}
+function feed(x,y,v){   // 가장 가까운 손가락에 힘 값을 넣음
+  if(v===null)return;let best=null,bd=1e9;for(const f of fingers.values()){const d=Math.hypot(f.x-x,f.y-y);if(d<bd){bd=d;best=f}}
+  if(best&&bd<80)best.force=Math.max(best.force||0,v)}
+function onTouchForce(e){   // 아이폰·안드로이드: 터치의 힘과 손가락 반지름
+  for(const tc of e.changedTouches){const[x,y]=pos(tc);let v=tc.force>0&&tc.force<1?Math.min(1,tc.force*1.3):null;
+    const a=areaForce(2*Math.max(tc.radiusX||0,tc.radiusY||0));if(a!==null)v=Math.max(v||0,a);feed(x,y,v)}}
+cv.addEventListener('touchstart',onTouchForce,{passive:true});cv.addEventListener('touchmove',onTouchForce,{passive:true});
+cv.addEventListener('webkitmouseforcechanged',e=>{const[x,y]=pos(e);feed(x,y,Math.min(1,Math.max(0,((e.webkitForce||1)-1)/2)))});   // 맥 트랙패드(사파리)
+function pressByForce(f){
+  const k=f.force===null||f.force===undefined?.35:f.force;   // 힘을 알 수 없는 마우스는 중간 크기
+  pressStamp(f.x,f.y,f.rf*(.85+1.25*k),.6+.6*k)}
 function fieldStep(dt){
   const FM=FAM[BASE().m]||FAM.white,st=cur.stiff;
   const keep=Math.max(.82,Math.min(.97,.82+.07*FM.damp+st*.05));   // 끈 만큼 중 그대로 남는 비율 (버터는 많이, 젤리는 적게)
@@ -596,7 +618,7 @@ function update(dt){
   // 손가락 상태
   for(const f of fingers.values()){
     if(f.state==='press'){f.depth=Math.min(1,f.depth+dt*3.5);
-      if(mode==='play'){if(f.moved<=9&&(f.hold||0)>.09)pressStamp(f.x,f.y,f.rf*.95,f.depth)}   // 잠깐 멈춰 누를 때만 (끌기에는 자국 없음)
+      if(mode==='play'){if(f.moved<=9&&(f.hold||0)>.09)pressByForce(f)}   // 잠깐 멈춰 누를 때만 (끌기에는 자국 없음)
       else stamp(f.x,f.y,f.rf*(.9+.35*f.depth),f.depth)}
     if(f.state==='grab'){f.gt+=dt;for(const q of f.grab){const k=1-(1-.8)*Math.min(1,f.gt*1.6);q.ox=q.o0x*k;q.oy=q.o0y*k}}}
   // 물리
