@@ -462,7 +462,7 @@ cv.addEventListener('pointerdown',e=>{
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const[x,y]=pos(e),touch=e.pointerType==='touch';
   const f={id:e.pointerId,x,y,sx:x,sy:y,px:x,py:y,vx:0,vy:0,moved:0,state:'idle',depth:0,touch,rf:(touch?24:18)*PSC,grab:null,sn:0};
-  f.t0=performance.now();f.force=forceOf(e);fingers.set(e.pointerId,f);popAt(x,y);
+  f.t0=performance.now();f.force=forceOf(e);f.dp=e.pressure;f.dw=Math.max(e.width||0,e.height||0);fingers.set(e.pointerId,f);popAt(x,y);
   if(mode==='mix'){f.state='stir';refreshAvg()}
   else if(onSlime(x,y)){f.state='press';sfx.press()}
   else f.state='idle'});
@@ -565,11 +565,15 @@ const shakes=[];let shakeMax=1.6;
 addEventListener('devicemotion',e=>{const a=e.acceleration;if(!a||a.x===null)return;const now=performance.now();
   shakes.push([now,Math.hypot(a.x||0,a.y||0,a.z||0)]);while(shakes.length&&now-shakes[0][0]>1500)shakes.shift()});
 function shakeForce(t0){
-  let peak=0,base=0,nb=0;for(const[t_,v]of shakes){if(t_>=t0-60&&t_<=t0+160)peak=Math.max(peak,v);else if(t_<t0-60&&t_>t0-500){base+=v;nb++}}
+  let peak=0,base=0,nb=0;for(const[t_,v]of shakes){if(t_>=t0-220&&t_<=t0+180)peak=Math.max(peak,v);else if(t_<t0-220&&t_>t0-900){base+=v;nb++}}
   const jolt=Math.max(0,peak-(nb?base/nb:0));
   if(jolt<.12)return null;shakeMax=Math.max(shakeMax,Math.min(6,jolt*.85));return Math.min(1,(jolt-.12)/(shakeMax-.12))}
+const DBG=/[?&]dbg\b/.test(location.search);let dbgEl=null;
+function dbgShow(f,sk,k){
+  if(!DBG)return;if(!dbgEl){dbgEl=document.createElement('div');dbgEl.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;background:#000d;color:#fff;font:16px monospace;padding:10px 12px;border-radius:10px;pointer-events:none;white-space:pre';document.body.appendChild(dbgEl)}
+  dbgEl.textContent=`press ${f.dp!==undefined?f.dp.toFixed(2):'-'}  size ${f.dw!==undefined?f.dw.toFixed(1):'-'}\nshake ${sk===null?'-':sk.toFixed(2)}  motion ${shakes.length}\n=> ${Math.round(k*100)}%`}
 function pressByForce(f){
-  const sk=f.touch?shakeForce(f.t0):null,fc=f.force===undefined?null:f.force,k=fc===null&&sk===null?.35:Math.max(fc||0,sk||0);   // 아무 값도 없으면(마우스) 중간 크기
+  const sk=f.touch?shakeForce(f.t0):null,fc=f.force===undefined?null:f.force,k=fc===null&&sk===null?.35:Math.max(fc||0,sk||0);dbgShow(f,sk,k);   // 아무 값도 없으면(마우스) 중간 크기
   pressStamp(f.x,f.y,f.rf*(.85+1.25*k),.6+.6*k)}
 function fieldStep(dt){
   const FM=FAM[BASE().m]||FAM.white,st=cur.stiff;
