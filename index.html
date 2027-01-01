@@ -101,7 +101,6 @@ h4{margin:16px 0 8px;font-size:13px;color:var(--ink);font-weight:700;padding-bot
       <div class="chip"><small>점도</small><div class="bar"><i id="bs" style="background:#6fb6d6"></i></div><span id="sl">-</span></div>
       <div class="chip"><small>섞임</small><div class="bar"><i id="bm" style="background:#d9573b"></i></div></div>
       <div class="chip" id="ord" style="display:none"></div>
-      <div class="chip" id="dbg" style="display:none"></div>
     </div>
     <div id="modes"><button id="mMix" class="on">만들기</button><button id="mPlay">만지기</button></div>
     <div id="toast"></div>
@@ -549,7 +548,7 @@ function areaForce(w){
   cLo=cLo?Math.min(cLo,w):w;cHi=Math.max(cHi,w);
   const lo=Math.min(cLo,30),hi=Math.max(cHi,lo*1.45);return Math.min(1,Math.max(0,(w-lo)/(hi-lo)))}
 function forceOf(e){
-  const p=e.pressure;let v=null;raw.p=p||0;raw.w=Math.max(e.width||0,e.height||0);
+  const p=e.pressure;let v=null;
   if(p>0&&p!==.5&&p<1)v=Math.min(1,p*1.3);
   if(e.pointerType==='touch'){const a=areaForce(Math.max(e.width||0,e.height||0));if(a!==null)v=Math.max(v||0,a)}
   return v}
@@ -562,17 +561,15 @@ function onTouchForce(e){   // 아이폰·안드로이드: 터치의 힘과 손�
 cv.addEventListener('touchstart',onTouchForce,{passive:true});cv.addEventListener('touchmove',onTouchForce,{passive:true});
 cv.addEventListener('webkitmouseforcechanged',e=>{const[x,y]=pos(e);feed(x,y,Math.min(1,Math.max(0,((e.webkitForce||1)-1)/2)))});   // 맥 트랙패드(사파리)
 // 흔들림: 세게 톡 누를수록 손에 든 폰이 더 많이 흔들림 (폰이 압력을 안 알려 줄 때를 위한 값)
-const shakes=[];let shakeMax=1.6,raw={p:0,w:0,sh:0};
+const shakes=[];let shakeMax=1.6;
 addEventListener('devicemotion',e=>{const a=e.acceleration;if(!a||a.x===null)return;const now=performance.now();
   shakes.push([now,Math.hypot(a.x||0,a.y||0,a.z||0)]);while(shakes.length&&now-shakes[0][0]>1500)shakes.shift()});
 function shakeForce(t0){
   let peak=0,base=0,nb=0;for(const[t_,v]of shakes){if(t_>=t0-60&&t_<=t0+160)peak=Math.max(peak,v);else if(t_<t0-60&&t_>t0-500){base+=v;nb++}}
-  const jolt=Math.max(0,peak-(nb?base/nb:0));raw.sh=jolt;
+  const jolt=Math.max(0,peak-(nb?base/nb:0));
   if(jolt<.12)return null;shakeMax=Math.max(shakeMax,Math.min(6,jolt*.85));return Math.min(1,(jolt-.12)/(shakeMax-.12))}
-function showForce(k){const b=$('#dbg');if(!b)return;b.style.display=S.dbg?'flex':'none';
-  if(S.dbg)b.textContent=`압력 ${raw.p.toFixed(2)} · 넓이 ${raw.w.toFixed(0)} · 흔들림 ${raw.sh.toFixed(2)} → 세기 ${Math.round(k*100)}%`}
 function pressByForce(f){
-  const sk=f.touch?shakeForce(f.t0):null,fc=f.force===undefined?null:f.force,k=fc===null&&sk===null?.35:Math.max(fc||0,sk||0);showForce(k);   // 아무 값도 없으면(마우스) 중간 크기
+  const sk=f.touch?shakeForce(f.t0):null,fc=f.force===undefined?null:f.force,k=fc===null&&sk===null?.35:Math.max(fc||0,sk||0);   // 아무 값도 없으면(마우스) 중간 크기
   pressStamp(f.x,f.y,f.rf*(.85+1.25*k),.6+.6*k)}
 function fieldStep(dt){
   const FM=FAM[BASE().m]||FAM.white,st=cur.stiff;
@@ -946,10 +943,9 @@ function renderPanel(){
     const d=el('div','',`<h3>손님 주문</h3><div class="order"><small>${order.who} 님</small><br><b>"${order.text}"</b><br><small>보상 최대 20코인 (점수에 따라 달라요)</small></div><button class="btn acc wide" id="sub">이 슬라임 제출하기</button><button class="btn sec wide" id="skip">다른 손님 부르기</button><p class="note">색이 비슷할수록, 주문한 파츠가 있을수록, 점도가 맞을수록, 잘 섞을수록 점수가 높아요. 제출하면 슬라임은 손님이 가져가요.</p>`);
     o.appendChild(d);d.querySelector('#sub').onclick=submitOrder;const sk=d.querySelector('#skip');sk.onclick=()=>{if(sk._a){newOrder();renderPanel();return}sk._a=1;sk.textContent='한 번 더 누르면 다른 손님';setTimeout(()=>{if(sk.isConnected){sk._a=0;sk.textContent='다른 손님 부르기'}},3500)}}
   if(tab==='set'){
-    const d=el('div','','<h3>배경</h3><div class="grid"></div><h3>만질 때 배경색</h3><div class="tg" id="tgWhite" role="switch"><div><b>만질 때만 배경색 흰색</b><small>만지기 화면에서 뒤 배경을 흰색으로 보여줘요</small></div><span class="sw_"><i></i></span></div><h3>확인용</h3><div class="tg" id="tgDbg" role="switch"><div><b>누름 값 보기</b><small>폰이 알려 주는 누르는 값을 화면 왼쪽 위에 보여줘요</small></div><span class="sw_"><i></i></span></div><h3>소리</h3><button class="btn sec wide" id="snd"></button><h3>기록</h3><button class="btn sec wide" id="wipe">모든 기록 지우고 0코인부터 다시 시작</button><p class="note">배경은 자동으로 저장돼요.</p>');
+    const d=el('div','','<h3>배경</h3><div class="grid"></div><h3>만질 때 배경색</h3><div class="tg" id="tgWhite" role="switch"><div><b>만질 때만 배경색 흰색</b><small>만지기 화면에서 뒤 배경을 흰색으로 보여줘요</small></div><span class="sw_"><i></i></span></div><h3>소리</h3><button class="btn sec wide" id="snd"></button><h3>기록</h3><button class="btn sec wide" id="wipe">모든 기록 지우고 0코인부터 다시 시작</button><p class="note">배경은 자동으로 저장돼요.</p>');
     BGS.forEach(([id,nm,css])=>{const e=el('button','it'+((S.bg||'mat')===id?' on':''),`<span class="pv" style="background:${css}"></span><span>${nm}</span>`);e.onclick=()=>{S.bg=id;buildMat(id);saveS();sfx.pop();renderPanel()};d.querySelector('.grid').appendChild(e)});
     const tg=d.querySelector('#tgWhite'),twOn=S.whitePlay!==false;tg.classList.toggle('on',twOn);tg.setAttribute('aria-checked',twOn);tg.onclick=()=>{S.whitePlay=!(S.whitePlay!==false);saveS();sfx.pop();const sc=$('#opts').scrollTop;renderPanel();$('#opts').scrollTop=sc};
-    const td=d.querySelector('#tgDbg');td.classList.toggle('on',!!S.dbg);td.onclick=()=>{S.dbg=!S.dbg;saveS();$('#dbg').style.display=S.dbg?'flex':'none';$('#dbg').textContent='눌러 보세요';const sc=$('#opts').scrollTop;renderPanel();$('#opts').scrollTop=sc};
     const wp=d.querySelector('#wipe');wp.onclick=()=>{if(!wp._a){wp._a=1;wp.textContent='정말 지울까요? 한 번 더 누르세요';setTimeout(()=>{if(wp.isConnected){wp._a=0;wp.textContent='모든 기록 지우고 0코인부터 다시 시작'}},3500);return}
       const bg=S.bg,mu=S.mute;S=Object.assign({},DEFS,{owned:{},jars:[],bg,mute:mu});order=null;saveS();doRestart();attLabel();toast('0코인부터 다시 시작해요')};
     const sb=d.querySelector('#snd');sb.textContent=S.mute?'소리 켜기':'소리 끄기';sb.onclick=()=>{S.mute=!S.mute;muteLabel();saveS();renderPanel()};
