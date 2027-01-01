@@ -823,7 +823,7 @@ function renderSlime(){
     const gyD=(dgy[j]*(1-tx_)+dgy[j+1]*tx_)*(1-ty_)+(dgy[j+DW]*(1-tx_)+dgy[j+DW+1]*tx_)*ty_;
     const ds_=(warp?13:34)*KR,dnx=-(DD[i+1]-DD[i-1])*.5*ds_,dny=-(DD[i+HW]-DD[i-HW])*.5*ds_;let nx=-(gxF*(B3?3.2:2.1)+gxD*DS*ek),ny=-(gyF*(B3?3.2:2.1)+gyD*DS*ek);
     const mu=(warp?Mu[i]:x)/KR,mv=(warp?Mv[i]:y)/KR;
-    if(PSC>1){nx-=Bu[i]*.85;ny-=Bv[i]*.85}
+    if(PSC>1){nx-=Bu[i]*1.05;ny-=Bv[i]*1.05}
     if(PSC>1&&id==='metal'){nx+=Math.sin(mu*.012+mv*.008)*.27;ny+=Math.cos(mv*.011-mu*.007)*.27}   // 만지기에서 메탈이 납작하고 진하게 보이지 않도록 넓은 빛 번짐
     if(id==='cloud'){const ct=mat.tex;
       if(ct==='puff'){nx+=Math.sin(mu*.33+mv*.17)*.2+Math.sin(mv*.5)*.1;ny+=Math.cos(mu*.21-mv*.31)*.2}
