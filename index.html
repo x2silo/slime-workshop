@@ -99,7 +99,7 @@ body:not(.play) #bReset{display:none}
 body.play #modes{position:absolute;margin:0}
 body.play{overflow:hidden;overscroll-behavior:none}
 body.play #stage{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;border-radius:0;z-index:20;background:#fff}
-body.play #stage canvas{width:100%;height:100%;object-fit:cover}
+body.play #stage canvas{width:100%;height:100%;object-fit:cover;filter:contrast(1.1) saturate(1.15)}
 body.play #hud,body.play #hint,body.play #bRedo,body.play #panel,body.play #toast{display:none}
 body.play #modes{top:calc(12px + env(safe-area-inset-top));right:12px}
 body.play #foot{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:30;background:none;border:0;padding:0}   /* 아래쪽은 폰 화면 밖으로 밀릴 수 있어 위에 둠 */
@@ -141,7 +141,8 @@ body.play #bReset{background:#fffd;padding:9px 18px}
 const $=s=>document.querySelector(s);
 const cv=$('#c'),ctx=cv.getContext('2d');
 const W=600,H=620,CX=300,CY=296,R=138,SP=14,R0=11;
-const RS=matchMedia('(pointer:coarse)').matches?.42:.5;
+const RS=matchMedia('(pointer:coarse)').matches?.82:.86,KR=RS/.5;   // 또렷함: 그리는 해상도 (KR = 예전 .5 대비 배율)
+let VX0=0,VX1=0,VY0=0,VY1=0;   // 만지기에서 실제로 화면에 보이는 범위만 계산
 const HW=Math.round(W*RS),HH=Math.round(H*RS),DW=Math.round(HW/2),DH=Math.round(HH/2);
 function mkC(w,h,rd){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d',rd?{willReadFrequently:true}:undefined)]}
 const[pcv,pctx]=mkC(W,H,1),[mk,mkc]=mkC(HW,HH),[bl,blc]=mkC(HW,HH,1),[dmv,dmc]=mkC(DW,DH,1),[tx,txc]=mkC(HW,HH,1),[lit,litc]=mkC(HW,HH),[gls,glc]=mkC(HW,HH),[pl,plc]=mkC(W,H);
@@ -553,8 +554,8 @@ function vn(x,y){const xi=Math.floor(x),yi=Math.floor(y);let a=x-xi,b=y-yi;a=a*a
 const WX=new Float32Array(HW*HH),WY=new Float32Array(HW*HH),BX=new Float32Array(HW*HH),BY=new Float32Array(HW*HH),Bu=new Float32Array(HW*HH),Bv=new Float32Array(HW*HH);
 {const amp=22*RS;for(let y=0;y<HH;y++)for(let x=0;x<HW;x++){const i=y*HW+x,X=x/RS,Y=y/RS;
   WX[i]=((vn(X*.011,Y*.011)-.5)*2+(vn(X*.031+40,Y*.031)-.5)*.7)*amp;WY[i]=((vn(X*.011+80,Y*.011+13)-.5)*2+(vn(X*.031,Y*.031+60)-.5)*.7)*amp;
-  const h=(u,v)=>vn(u*.013+v*.004+7,v*.017+3)+.4*vn(u*.034,v*.03+21);
-  BX[i]=h(X+7,Y)-h(X-7,Y);BY[i]=h(X,Y+7)-h(X,Y-7)}}
+  const h=(u,v)=>vn(u*.013+v*.004+7,v*.017+3)+.3*vn(u*.034,v*.03+21)+.75*Math.pow(1-Math.abs(2*vn(u*.017+50,v*.024+v*.0+u*.008)-1),5);
+  BX[i]=(h(X+3,Y)-h(X-3,Y))*1.7;BY[i]=(h(X,Y+3)-h(X,Y-3))*1.7}}
 function fieldReset(){for(const a of[fPx,fPy,fEx,fEy,fVx,fVy,fIx,fIy,fUx,fUy])a.fill(0)}
 function bil(a,x,y){
   let gx=x/FG,gy=y/FG;gx=gx<0?0:gx>FW-1.001?FW-1.001:gx;gy=gy<0?0:gy>FH-1.001?FH-1.001:gy;
@@ -645,8 +646,12 @@ function fieldStep(dt){
     fIx[i]=ix;fIy[i]=iy}
   for(let i=0;i<n;i++){px[i]=hx0[i]+bil(fUx,hx0[i],hy0[i]);py[i]=hy0[i]+bil(fUy,hx0[i],hy0[i]);vx[i]=vy[i]=0}}
 // 무늬·색·자국을 변형에 맞춰 옮겨 놓기
+function viewBounds(){
+  VX0=0;VY0=0;VX1=HW;VY1=HH;if(PSC<=1||mode!=='play'||!document.body.classList.contains('play'))return;
+  const r=cv.getBoundingClientRect(),k=viewScale(r);if(!(k>0))return;const mw=(W-r.width/k)/2,mh=(H-r.height/k)/2;
+  VX0=Math.max(0,Math.floor(mw*RS)-4);VX1=Math.min(HW,Math.ceil((W-mw)*RS)+4);VY0=Math.max(0,Math.floor(mh*RS)-4);VY1=Math.min(HH,Math.ceil((H-mh)*RS)+4)}
 function warpMaps(){
-  for(let y=0;y<HH;y++){const Y=y/RS;for(let x=0;x<HW;x++){
+  for(let y=VY0;y<VY1;y++){const Y=y/RS;for(let x=VX0;x<VX1;x++){
     const X=x/RS,i=y*HW+x;
     let sx=(X-bil(fIx,X,Y))*RS,sy=(Y-bil(fIy,X,Y))*RS;
     if(sx<0)sx=-sx;if(sx>HW-1.001)sx=2*(HW-1.001)-sx;if(sy<0)sy=-sy;if(sy>HH-1.001)sy=2*(HH-1.001)-sy;
@@ -660,8 +665,8 @@ function warpMaps(){
     Mu[i]=sx;Mv[i]=sy}}
   blurD();blurD()}
 function blurD(){
-  for(let y=0;y<HH;y++)for(let x=0,i=y*HW;x<HW;x++,i++)Db[i]=(Dw[x>1?i-2:i]+Dw[x>0?i-1:i]+Dw[i]+Dw[x<HW-1?i+1:i]+Dw[x<HW-2?i+2:i])*.2;
-  for(let y=0;y<HH;y++)for(let x=0,i=y*HW;x<HW;x++,i++)Dw[i]=(Db[y>1?i-2*HW:i]+Db[y>0?i-HW:i]+Db[i]+Db[y<HH-1?i+HW:i]+Db[y<HH-2?i+2*HW:i])*.2}
+  for(let y=VY0;y<VY1;y++)for(let x=VX0,i=y*HW+VX0;x<VX1;x++,i++)Db[i]=(Dw[x>1?i-2:i]+Dw[x>0?i-1:i]+Dw[i]+Dw[x<HW-1?i+1:i]+Dw[x<HW-2?i+2:i])*.2;
+  for(let y=VY0;y<VY1;y++)for(let x=VX0,i=y*HW+VX0;x<VX1;x++,i++)Dw[i]=(Db[y>1?i-2*HW:i]+Db[y>0?i-HW:i]+Db[i]+Db[y<HH-1?i+HW:i]+Db[y<HH-2?i+2*HW:i])*.2}
 function update(dt){
   t+=dt;
   updateBubbles(dt);
@@ -795,30 +800,30 @@ function renderSlime(){
   for(let l=0;l<nl;l++){const r=LRT[l];if(LL[l]&&r>1.2){mkc.lineWidth=Math.max(5*PSC,r0c*2/Math.pow(r,1.1))*RS;mkc.beginPath();mkc.moveTo(px[LA[l]]*RS,py[LA[l]]*RS);mkc.lineTo(px[LB[l]]*RS,py[LB[l]]*RS);mkc.stroke()}}
   }
   // 2) 부드럽게 만들기
-  blc.clearRect(0,0,HW,HH);if(FILT)blc.filter='blur(3px)';blc.drawImage(mk,0,0);if(FILT)blc.filter='none';
-  dmc.clearRect(0,0,DW,DH);if(FILT)dmc.filter='blur('+(BASE().hmode==='bubble'?7:4)+'px)';dmc.drawImage(mk,0,0,DW,DH);if(FILT)dmc.filter='none';
+  blc.clearRect(0,0,HW,HH);if(FILT)blc.filter='blur('+(3*KR).toFixed(1)+'px)';blc.drawImage(mk,0,0);if(FILT)blc.filter='none';
+  dmc.clearRect(0,0,DW,DH);if(FILT)dmc.filter='blur('+((BASE().hmode==='bubble'?7:4)*KR).toFixed(1)+'px)';dmc.drawImage(mk,0,0,DW,DH);if(FILT)dmc.filter='none';
   const A=blc.getImageData(0,0,HW,HH).data,Dm=dmc.getImageData(0,0,DW,DH).data;
   for(let i=0;i<DW*DH;i++)dh[i]=Dm[i*4+3]/255;
   for(let y=1;y<DH-1;y++)for(let x=1;x<DW-1;x++){const i=y*DW+x;dgx[i]=(dh[i+1]-dh[i-1])*.5;dgy[i]=(dh[i+DW]-dh[i-DW])*.5}
   if(texDirty){txc.drawImage(texSrc,0,0,HW,HH);T=txc.getImageData(0,0,HW,HH).data;texDirty=false}
-  const warp=PSC>1;if(warp)warpMaps();const DD=warp?Dw:D,TT=warp?Tw:T;
+  const warp=PSC>1;viewBounds();if(warp)warpMaps();const DD=warp?Dw:D,TT=warp?Tw:T;
   // 3) 픽셀 조명
   const o=litImg.data,gl=glImg.data,mat=BASE(),id=mat.m,shine=mat.shine,tn=mat.tn,tk=id==='metal'?.9:id==='holo'?.12:id==='glow'?.55:.6;
   const Lx=-.45,Ly=-.6,Lz=.66,Hx0=Lx,Hy0=Ly,Hz0=Lz+1,hl=Math.hypot(Hx0,Hy0,Hz0),Hx=Hx0/hl,Hy=Hy0/hl,Hz=Hz0/hl;
-  const sx=DW/HW,sy=DH/HH,DS=(BASE().hmode==='bubble'?100:60),B3=mat.hmode==='bubble',FF=FAM[mat.m]||FAM.white;
-  for(let y=0;y<HH;y++){for(let x=0;x<HW;x++){
+  const sx=DW/HW,sy=DH/HH,DS=(BASE().hmode==='bubble'?100:60)*KR,B3=mat.hmode==='bubble',FF=FAM[mat.m]||FAM.white;
+  for(let y=VY0;y<VY1;y++){for(let x=VX0;x<VX1;x++){
     const i=y*HW+x,q=i*4,a=A[q+3];
     if(a<25||x<1||y<1||x>HW-2||y>HH-2){o[q+3]=0;gl[q+3]=0;continue}
     const dmin=Math.min(x,y,HW-1-x,HH-1-y),ek=PSC>1?Math.max(0,Math.min(1,(dmin-26*RS)/(40*RS))):1,ekF=PSC>1?Math.min(1,dmin/(36*RS)):1;   // 화면 가장자리에서는 테두리 음영을 없앰
     let F=a/255;if(ekF<1&&F<1-ekF)F=1-ekF;const al=sstep(.3,.5,F);if(al<=0){o[q+3]=0;gl[q+3]=0;continue}
-    const gxF=(A[q+7]-A[q-1])/510*ek,gyF=(A[q+3+HW*4]-A[q+3-HW*4])/510*ek;
+    const gxF=(A[q+7]-A[q-1])/510*ek*KR,gyF=(A[q+3+HW*4]-A[q+3-HW*4])/510*ek*KR;
     // 둥근 단면 (저해상도 격자에서 보간)
     const fxx=x*sx,fyy=y*sy,x0=fxx|0,y0=fyy|0,tx_=fxx-x0,ty_=fyy-y0,j=y0*DW+x0;
     const gxD=(dgx[j]*(1-tx_)+dgx[j+1]*tx_)*(1-ty_)+(dgx[j+DW]*(1-tx_)+dgx[j+DW+1]*tx_)*ty_;
     const gyD=(dgy[j]*(1-tx_)+dgy[j+1]*tx_)*(1-ty_)+(dgy[j+DW]*(1-tx_)+dgy[j+DW+1]*tx_)*ty_;
-    const ds_=warp?11.5:34,dnx=-(DD[i+1]-DD[i-1])*.5*ds_,dny=-(DD[i+HW]-DD[i-HW])*.5*ds_;let nx=-(gxF*(B3?3.2:2.1)+gxD*DS*ek),ny=-(gyF*(B3?3.2:2.1)+gyD*DS*ek);
-    const mu=warp?Mu[i]:x,mv=warp?Mv[i]:y;
-    if(PSC>1){nx-=Bu[i]*.85;ny-=Bv[i]*.85}
+    const ds_=(warp?13:34)*KR,dnx=-(DD[i+1]-DD[i-1])*.5*ds_,dny=-(DD[i+HW]-DD[i-HW])*.5*ds_;let nx=-(gxF*(B3?3.2:2.1)+gxD*DS*ek),ny=-(gyF*(B3?3.2:2.1)+gyD*DS*ek);
+    const mu=(warp?Mu[i]:x)/KR,mv=(warp?Mv[i]:y)/KR;
+    if(PSC>1){nx-=Bu[i]*1.05;ny-=Bv[i]*1.05}
     if(PSC>1&&id==='metal'){nx+=Math.sin(mu*.012+mv*.008)*.27;ny+=Math.cos(mv*.011-mu*.007)*.27}   // 만지기에서 메탈이 납작하고 진하게 보이지 않도록 넓은 빛 번짐
     if(id==='cloud'){const ct=mat.tex;
       if(ct==='puff'){nx+=Math.sin(mu*.33+mv*.17)*.2+Math.sin(mv*.5)*.1;ny+=Math.cos(mu*.21-mv*.31)*.2}
@@ -840,13 +845,13 @@ function renderSlime(){
     const sx_=nx+dnx,sy_=ny+dny,sl_=1/Math.sqrt(sx_*sx_+sy_*sy_+1),SX=sx_*sl_,SY=sy_*sl_,SZ=sl_;
     let r=TT[q]*(1-tk+tk*tn[0]/255),g=TT[q+1]*(1-tk+tk*tn[1]/255),b=TT[q+2]*(1-tk+tk*tn[2]/255);
     if(id==='holo'){
-      const f0=(NX*3.2+NY*2.4+x*.012+t*.25)/6.283,hh=f0*6.283;let ir=127+127*Math.sin(hh),ig=127+127*Math.sin(hh+2.1),ib=127+127*Math.sin(hh+4.2),k2=.45;const hm=mat.hmode;
+      const f0=(NX*3.2+NY*2.4+x/KR*.012+t*.25)/6.283,hh=f0*6.283;let ir=127+127*Math.sin(hh),ig=127+127*Math.sin(hh+2.1),ib=127+127*Math.sin(hh+4.2),k2=.45;const hm=mat.hmode;
       if(mat.pal){const q_=palMix(mat.pal,f0);ir=q_[0];ig=q_[1];ib=q_[2];k2=mat.k2}
       else if(hm==='pearl'){const q_=palMix(PAL_PEARL,f0*.7);ir=q_[0];ig=q_[1];ib=q_[2];k2=.5;r+=(255-r)*.22;g+=(255-g)*.22;b+=(255-b)*.22}
-      else if(hm==='opal'){const q_=palMix(PAL_OPAL,x*.016+y*.012+Math.sin(y*.05)*.35+NX*1.4+t*.04);ir=q_[0];ig=q_[1];ib=q_[2];k2=.62;r+=(255-r)*.18;g+=(255-g)*.18;b+=(255-b)*.18}
+      else if(hm==='opal'){const q_=palMix(PAL_OPAL,x/KR*.016+y/KR*.012+Math.sin(y/KR*.05)*.35+NX*1.4+t*.04);ir=q_[0];ig=q_[1];ib=q_[2];k2=.62;r+=(255-r)*.18;g+=(255-g)*.18;b+=(255-b)*.18}
       else if(hm==='bubble'){k2=Math.min(.85,.05+(1-NZ)*2.6)}
-      else if(hm==='prism'){const q_=RB7[(((x+y*.6)*.03+NX*2.2)%7+7)%7|0];ir=q_[0];ig=q_[1];ib=q_[2];k2=.62}
-      else if(hm==='bands'){const q_=palMix(RB7,y/HH*1.1+NX*.35+Math.sin(x*.03)*.04);ir=q_[0];ig=q_[1];ib=q_[2];k2=.58}
+      else if(hm==='prism'){const q_=RB7[(((x+y/KR*.6)*.03+NX*2.2)%7+7)%7|0];ir=q_[0];ig=q_[1];ib=q_[2];k2=.62}
+      else if(hm==='bands'){const q_=palMix(RB7,y/HH*1.1+NX*.35+Math.sin(x/KR*.03)*.04);ir=q_[0];ig=q_[1];ib=q_[2];k2=.58}
       r=r*(1-k2)+ir*k2;g=g*(1-k2)+ig*k2;b=b*(1-k2)+ib*k2}
     if(id==='cloud'){r+=(255-r)*.3;g+=(255-g)*.3;b+=(255-b)*.3}
     if(mat.powder){   // 표면에 뿌려진 가루: 잔 알갱이 + 덩어리 + 흰 안개
@@ -868,7 +873,7 @@ function renderSlime(){
     if(warp&&DD[i]<0)shade*=1+DD[i]*.11;   // 눌린 가운데는 살짝 그늘져서 '들어간' 느낌
     let R_=r*shade,G_=g*shade,B_=b*shade;
     if(FF.emit){const em=FF.emit*(.65+.35*Math.sin(t*2.2))*NZ*NZ*.55;R_+=(255-R_)*em;G_+=(255-G_)*em;B_+=(255-B_)*em}   // 야광: 숨 쉬듯 빛남
-    if(FF.shimmer){const tw=Math.sin(x*.9+y*1.3+t*3)*Math.sin(x*1.7-y*.8+t*2.3);if(tw>.94){const gv=(tw-.94)/.06*70;R_+=gv;G_+=gv;B_+=gv}}   // 홀로그램: 반짝이는 점
+    if(FF.shimmer){const tw=Math.sin(x/KR*.9+y/KR*1.3+t*3)*Math.sin(x/KR*1.7-y/KR*.8+t*2.3);if(tw>.94){const gv=(tw-.94)/.06*70;R_+=gv;G_+=gv;B_+=gv}}   // 홀로그램: 반짝이는 점
     const hd=Math.max(0,SX*Hx+SY*Hy+SZ*Hz);let sp=(Math.pow(hd,52)*shine*1.15+Math.pow(hd,9)*shine*.12)*FF.spec+Math.pow(1-NZ,2)*FF.rim*.4*shine+(B3?Math.pow(hd,40)*.9+Math.pow(1-NZ,2.2)*.5:0);   // 비눗방울: 반짝임·가장자리 빛 강화
     if(warp){const wet=id==='cloud'||id==='butter'||mat.powder?.05:.24;sp+=Math.pow(hd,26)*wet}   // 젖은 듯한 광택
     o[q]=R_>255?255:R_;o[q+1]=G_>255?255:G_;o[q+2]=B_>255?255:B_;
