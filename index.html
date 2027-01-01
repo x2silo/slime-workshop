@@ -89,6 +89,14 @@ h4{margin:16px 0 8px;font-size:13px;color:var(--ink);font-weight:700;padding-bot
 .card .tx i{font-style:normal;font-size:11.5px;color:var(--mute);font-weight:600}
 .card.lock .tx i{color:var(--accent)}
 @media(max-width:560px){body{padding:8px}#foot{flex-wrap:wrap}#hint{flex-basis:100%}}
+/* 만지기 = 전체 화면 */
+body.play{overflow:hidden;overscroll-behavior:none}
+body.play #stage{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;border-radius:0;z-index:20;background:#fff}
+body.play #stage canvas{width:100%;height:100%;object-fit:cover}
+body.play #hud,body.play #hint,body.play #bRedo,body.play #panel,body.play #toast{display:none}
+body.play #modes{top:calc(12px + env(safe-area-inset-top));right:12px}
+body.play #foot{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));background:none;border:0;padding:0}
+body.play #bReset{background:#fffd;padding:12px 26px}
 </style>
 </head>
 <body>
@@ -451,7 +459,9 @@ function drawPart(c,p,x,y,tm){
 function star4(c,x,y,s){c.beginPath();c.moveTo(x,y-s);c.lineTo(x+s*.3,y-s*.3);c.lineTo(x+s,y);c.lineTo(x+s*.3,y+s*.3);c.lineTo(x,y+s);c.lineTo(x-s*.3,y+s*.3);c.lineTo(x-s,y);c.lineTo(x-s*.3,y-s*.3);c.closePath();c.fill()}
 
 /* ---------- 입력 : 마우스·터치 공용 (손가락마다 따로) ---------- */
-function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
+function viewScale(r){return mode==='play'?Math.max(r.width/W,r.height/H):r.width/W}
+function pos(e){const r=cv.getBoundingClientRect(),k=viewScale(r);
+  return[(e.clientX-r.left-(r.width-W*k)/2)/k,(e.clientY-r.top-(r.height-H*k)/2)/k]}
 function onSlime(x,y,m=8){if(mode==='play')return true;for(let i=0;i<n;i++){const r=rad[i]+m;if((px[i]-x)**2+(py[i]-y)**2<r*r)return true}return false}
 function startGrab(f){
   const rg=Math.max((f.touch?26:22)*PSC,spc*2.3),list=[];
@@ -461,7 +471,7 @@ function startGrab(f){
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const[x,y]=pos(e),touch=e.pointerType==='touch';
-  const f={id:e.pointerId,x,y,sx:x,sy:y,px:x,py:y,vx:0,vy:0,moved:0,state:'idle',depth:0,touch,rf:(touch?24:18)*PSC,grab:null,sn:0};
+  const f={id:e.pointerId,x,y,sx:x,sy:y,px:x,py:y,vx:0,vy:0,moved:0,state:'idle',depth:0,touch,rf:(touch?24:18)*PSC*(mode==='play'?Math.max(.55,Math.min(1,.75/viewScale(cv.getBoundingClientRect()))):1),grab:null,sn:0};
   f.t0=performance.now();f.force=forceOf(e);f.dp=e.pressure;f.dw=Math.max(e.width||0,e.height||0);fingers.set(e.pointerId,f);popAt(x,y);
   if(mode==='mix'){f.state='stir';refreshAvg()}
   else if(onSlime(x,y)){f.state='press';sfx.press()}
@@ -874,7 +884,7 @@ function setMode(m){
   if(m==='play'&&mode!=='play'){fingers.forEach(f=>{if(f.grab)for(const q of f.grab)pin[q.i]=-1});fingers.clear();enterPlay()}
   else if(m==='mix'&&mode==='play'){fingers.forEach(f=>{if(f.grab)for(const q of f.grab)pin[q.i]=-1});fingers.clear();leavePlay()}
   mode=m;fingers.forEach(f=>{if(f.grab)for(const q of f.grab)pin[q.i]=-1});fingers.clear();
-  $('#mMix').className=m==='mix'?'on':'';$('#mPlay').className=m==='play'?'on':'';cv.className=m==='mix'?'stir':'';
+  document.body.classList.toggle('play',m==='play');$('#mMix').className=m==='mix'?'on':'';$('#mPlay').className=m==='play'?'on':'';cv.className=m==='mix'?'stir':'';
   $('#hint').textContent=m==='mix'?'드래그해서 주걱으로 저어요. 색·파츠·활성제는 오른쪽에서 넣어요.':'눌러서 자국을 남기고, 잡아당겨 늘려 보세요. 폰에서는 손가락으로 직접 만져요.'}
 function smoothReset(){
   if(mode!=='play'){toast('만지기 화면에서 쓰는 버튼이에요');return}
@@ -941,7 +951,7 @@ function renderPanel(){
     <p class="note">활성제를 넣을수록 단단해져요. 너무 묽으면 질척하게 늘어지고, 너무 단단하면 뚝 끊겨요. 주걱으로 충분히 저어 주세요. (섞임 ${Math.round(cur.mix*100)}%)</p>
     <button class="btn acc wide" id="done">완성 · 만져보기</button>`);
     o.appendChild(d);d.querySelector('#act').onclick=()=>dropLiquid('act');d.querySelector('#lot').onclick=()=>dropLiquid('lot');
-    d.querySelector('#done').onclick=()=>{setMode('play');toast(cur.mix<.4?'아직 덜 섞였지만 만져 볼까요?':'다 됐어요. 눌러 보고 늘려 보세요')}}
+    d.querySelector('#done').onclick=()=>{fullScreen(true);setMode('play');toast(cur.mix<.4?'아직 덜 섞였지만 만져 볼까요?':'다 됐어요. 눌러 보고 늘려 보세요')}}
   if(tab==='order'){
     if(!order)newOrder();
     const d=el('div','',`<h3>손님 주문</h3><div class="order"><small>${order.who} 님</small><br><b>"${order.text}"</b><br><small>보상 최대 20코인 (점수에 따라 달라요)</small></div><button class="btn acc wide" id="sub">이 슬라임 제출하기</button><button class="btn sec wide" id="skip">다른 손님 부르기</button><p class="note">색이 비슷할수록, 주문한 파츠가 있을수록, 점도가 맞을수록, 잘 섞을수록 점수가 높아요. 제출하면 슬라임은 손님이 가져가요.</p>`);
@@ -1045,7 +1055,9 @@ $('#rand').onclick=()=>{
   refreshAvg();pctx.globalAlpha=.7;pctx.fillStyle=avgCss;pctx.fillRect(0,0,W,H);pctx.globalAlpha=1;texDirty=true;refreshAvg();
   const oa=ADDINS.filter(a=>owned('p:',a));for(let k=0;k<2;k++){const a=oa[Math.random()*oa.length|0];for(let i=0;i<a.n;i++)parts.push(mkPart(a,true))}
   cur.stiff=.35+Math.random()*.25;cur.mix=.8;sfx.pop();toast('랜덤 레시피로 만들었어요');renderPanel()};
-$('#mMix').onclick=()=>setMode('mix');$('#mPlay').onclick=()=>setMode('play');
+function fullScreen(on){   // 지원되는 폰·컴퓨터에서는 주소창까지 가림 (아이폰은 지원하지 않아 화면 안에서만 꽉 참)
+  try{const d=document,el=d.documentElement,pr=on?(!d.fullscreenElement&&el.requestFullscreen&&el.requestFullscreen({navigationUI:'hide'})):(d.fullscreenElement&&d.exitFullscreen());if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}}
+$('#mMix').onclick=()=>{fullScreen(false);setMode('mix')};$('#mPlay').onclick=()=>{fullScreen(true);setMode('play')};
 const CANSAVE=!TESTMODE;
 function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 function attLabel(){const b=$('#att');if(!CANSAVE){b.textContent='테스트 화면 · 출석 불가';b.style.opacity='.55';b.style.cursor='default';return}if(S.lastAtt===today()){b.textContent='오늘 출석 완료';b.style.opacity='.55';b.style.cursor='default'}else{b.textContent='출석 체크 +5';b.style.opacity='1';b.style.cursor='pointer'}}
