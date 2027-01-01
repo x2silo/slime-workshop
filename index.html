@@ -147,7 +147,17 @@ const HW=Math.round(W*RS),HH=Math.round(H*RS),DW=Math.round(HW/2),DH=Math.round(
 function mkC(w,h,rd){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d',rd?{willReadFrequently:true}:undefined)]}
 const[pcv,pctx]=mkC(W,H,1),[mk,mkc]=mkC(HW,HH),[bl,blc]=mkC(HW,HH,1),[dmv,dmc]=mkC(DW,DH,1),[tx,txc]=mkC(HW,HH,1),[lit,litc]=mkC(HW,HH),[gls,glc]=mkC(HW,HH),[pl,plc]=mkC(W,H);
 const litImg=litc.createImageData(HW,HH),glImg=glc.createImageData(HW,HH);
-let FILT=false;try{blc.filter='blur(2px)';FILT=blc.filter==='blur(2px)';blc.filter='none'}catch(e){}
+// 아이폰(사파리)은 canvas filter를 지원하지 않는데 값은 들어간 척해서, 실제로 번지는지 그려서 확인
+let FILT=false;try{const[,a]=mkC(4,4),[,b]=mkC(12,12,1);a.fillRect(0,0,4,4);b.filter='blur(2px)';b.drawImage(a.canvas,4,4);FILT=b.getImageData(3,6,1,1).data[3]>0}catch(e){}
+function boxBlur(c,w,h,r){   // filter가 없는 기기용: 투명도만 3번 상자 흐림
+  const im=c.getImageData(0,0,w,h),d=im.data,N=w*h;let a=new Float32Array(N),b=new Float32Array(N);
+  for(let i=0;i<N;i++)a[i]=d[i*4+3];
+  const pass=(src,dst,len,lines,step,jump)=>{const k=1/(2*r+1);for(let l=0;l<lines;l++){const o=l*jump;let sum=0;
+    for(let j=-r;j<=r;j++)sum+=src[o+Math.min(len-1,Math.max(0,j))*step];
+    for(let j=0;j<len;j++){dst[o+j*step]=sum*k;sum+=src[o+Math.min(len-1,j+r+1)*step]-src[o+Math.max(0,j-r)*step]}}};
+  for(let t=0;t<3;t++){pass(a,b,w,h,1,w);pass(b,a,h,w,w,1)}
+  for(let i=0;i<N;i++){d[i*4]=d[i*4+1]=d[i*4+2]=255;d[i*4+3]=a[i]}
+  c.putImageData(im,0,0)}
 const D=new Float32Array(HW*HH);        // 누른 자국(높이)
 const dh=new Float32Array(DW*DH),dgx=new Float32Array(DW*DH),dgy=new Float32Array(DW*DH);
 const BASE_COL='#f7f7f7';   // 중성 흰색 (푸르스름·보랏빛이 돌지 않게)
@@ -800,8 +810,8 @@ function renderSlime(){
   for(let l=0;l<nl;l++){const r=LRT[l];if(LL[l]&&r>1.2){mkc.lineWidth=Math.max(5*PSC,r0c*2/Math.pow(r,1.1))*RS;mkc.beginPath();mkc.moveTo(px[LA[l]]*RS,py[LA[l]]*RS);mkc.lineTo(px[LB[l]]*RS,py[LB[l]]*RS);mkc.stroke()}}
   }
   // 2) 부드럽게 만들기
-  blc.clearRect(0,0,HW,HH);if(FILT)blc.filter='blur('+(3*KR).toFixed(1)+'px)';blc.drawImage(mk,0,0);if(FILT)blc.filter='none';
-  dmc.clearRect(0,0,DW,DH);if(FILT)dmc.filter='blur('+((BASE().hmode==='bubble'?7:4)*KR).toFixed(1)+'px)';dmc.drawImage(mk,0,0,DW,DH);if(FILT)dmc.filter='none';
+  blc.clearRect(0,0,HW,HH);if(FILT)blc.filter='blur('+(3*KR).toFixed(1)+'px)';blc.drawImage(mk,0,0);if(FILT)blc.filter='none';else if(PSC<=1)boxBlur(blc,HW,HH,Math.round(2.7*KR));
+  dmc.clearRect(0,0,DW,DH);if(FILT)dmc.filter='blur('+((BASE().hmode==='bubble'?7:4)*KR).toFixed(1)+'px)';dmc.drawImage(mk,0,0,DW,DH);if(FILT)dmc.filter='none';else if(PSC<=1)boxBlur(dmc,DW,DH,Math.round((BASE().hmode==='bubble'?6.5:3.6)*KR));
   const A=blc.getImageData(0,0,HW,HH).data,Dm=dmc.getImageData(0,0,DW,DH).data;
   for(let i=0;i<DW*DH;i++)dh[i]=Dm[i*4+3]/255;
   for(let y=1;y<DH-1;y++)for(let x=1;x<DW-1;x++){const i=y*DW+x;dgx[i]=(dh[i+1]-dh[i-1])*.5;dgy[i]=(dh[i+DW]-dh[i-DW])*.5}
