@@ -90,6 +90,13 @@ h4{margin:16px 0 8px;font-size:13px;color:var(--ink);font-weight:700;padding-bot
 .card.lock .tx i{color:var(--accent)}
 @media(max-width:560px){body{padding:8px}#foot{flex-wrap:wrap}#hint{flex-basis:100%}}
 /* 만지기 = 전체 화면 */
+body:not(.play) #bReset{display:none}
+@media(max-width:560px){
+  #stage{display:flex;flex-direction:column}
+  #modes{position:static;order:-2;align-self:flex-end;margin:8px 8px 0}
+  #hud{position:static;order:-1;flex-direction:row;flex-wrap:wrap;padding:8px 10px}
+}
+body.play #modes{position:absolute;margin:0}
 body.play{overflow:hidden;overscroll-behavior:none}
 body.play #stage{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;border-radius:0;z-index:20;background:#fff}
 body.play #stage canvas{width:100%;height:100%;object-fit:cover}
@@ -124,11 +131,9 @@ body.play #bReset{background:#fffd;padding:9px 18px}
       <button class="btn sec" id="rand">랜덤</button>
       <button class="btn sec" id="snap">사진</button>
       <button class="btn sec" id="mute">소리</button>
-      <button class="btn" id="bSet">설정</button>
     </div>
     <div id="tabs"></div>
     <div id="opts"></div>
-    <div style="font-size:11px;color:var(--mute);text-align:right">슬라임 공방 · 설정(배경) 추가판</div>
   </div>
 </div>
 
@@ -311,7 +316,8 @@ function buildSlime(kind){
   }else{
     spc=SP;r0c=R0;PSC=1;
     const dy=SP*.866,rows=Math.floor(R/dy);
-    for(let r=-rows;r<=rows;r++){const y=r*dy;for(let x=-R-SP;x<=R+SP;x+=SP){const xx=x+(r&1?SP/2:0);if(xx*xx+y*y<=R*R)pts.push([CX+xx,CY+y])}}
+    for(let r=-rows;r<=rows;r++){const y=r*dy;for(let x=-R-SP;x<=R+SP;x+=SP){const xx=x+(r&1?SP/2:0);if(xx*xx+y*y<=(R-SP*.75)**2)pts.push([CX+xx,CY+y])}}
+    const m_=Math.round(6.2832*R/(SP*.7));for(let q=0;q<m_;q++){const a=q/m_*6.2832;pts.push([CX+Math.cos(a)*R,CY+Math.sin(a)*R])}
   }
   n=pts.length;
   for(const k of['px','py','vx','vy','hx','hy','fx','fy','rat','cnt','rad'])eval(k+'=new Float32Array(n)');
@@ -324,6 +330,18 @@ function buildSlime(kind){
 }
 function packSys(){return{n,hx0,hy0,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl,LA,LB,L0,LR,LL,LRT,parts,spc,r0c}}
 function unpackSys(o){({n,hx0,hy0,px,py,vx,vy,hx,hy,fx,fy,rat,cnt,rad,pin,nl,LA,LB,L0,LR,LL,LRT,parts,spc,r0c}=o);PSC=1}
+let playKeep=null,dentTick=0,restoring=false;
+function snapPlay(){const P=fPx.slice(),Q=fPy.slice();for(let i=0;i<FN;i++){P[i]+=fEx[i];Q[i]+=fEy[i]}return{D:D.slice(),P,Q}}
+function applyPlay(){if(!playKeep)return;D.set(playKeep.D);fPx.set(playKeep.P);fPy.set(playKeep.Q)}
+const b64=a=>{let t='';const u=new Uint8Array(a.buffer);for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(t)};
+const unb64=t=>Int8Array.from(atob(t),c=>c.charCodeAt(0));
+function packPlay(k){if(!k)return null;const w=150,h=155,d=new Int8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=k.D[(Math.min(HH-1,y*HH/h|0))*HW+Math.min(HW-1,x*HW/w|0)];d[y*w+x]=Math.max(-127,Math.min(127,Math.round(v*100)))}
+  return{d:b64(d),x:b64(Int8Array.from(k.P,v=>Math.max(-127,Math.min(127,Math.round(v))))),y:b64(Int8Array.from(k.Q,v=>Math.max(-127,Math.min(127,Math.round(v)))))}}
+function unpackPlay(o){if(!o)return null;try{const d=unb64(o.d),D_=new Float32Array(HW*HH);
+  for(let y=0;y<HH;y++)for(let x=0;x<HW;x++){const gx=Math.min(148.999,x*150/HW),gy=Math.min(153.999,y*155/HH),x0=gx|0,y0=gy|0,a=gx-x0,b=gy-y0,j=y0*150+x0;
+    D_[y*HW+x]=((d[j]*(1-a)+d[j+1]*a)*(1-b)+(d[j+150]*(1-a)+d[j+151]*a)*b)/100}
+  return{D:D_,P:Float32Array.from(unb64(o.x)),Q:Float32Array.from(unb64(o.y))}}catch(e){return null}}
 function enterPlay(){
   fieldReset();
   extendTex();
@@ -331,11 +349,12 @@ function enterPlay(){
   buildSlime('play');
   // 만든 무늬를 화면 크기로 키워서 입힘
   const t=document.createElement('canvas');t.width=W;t.height=H;t.getContext('2d').drawImage(pcv,CX-R,CY-R,R*2,R*2,0,0,W,H);texSrc=t;texDirty=true;
-  // 파츠도 화면 전체에 퍼뜨림
-  const src=mixSys.parts,per=Math.max(1,Math.min(2,Math.floor(300/Math.max(1,src.length))));parts=[];
-  for(const p0 of src)for(let c=0;c<per;c++)parts.push(mkPartAt(p0.sp,Math.random()*W,Math.random()*H));
-  D.fill(0)}
+  // 파츠는 볼에 있던 자리 그대로 화면 크기로 옮김 (개수 그대로)
+  parts=mixSys.parts.map(p0=>{const X=(mixSys.px[p0.k]+p0.ox-(CX-R))/(2*R)*W,Y=(mixSys.py[p0.k]+p0.oy-(CY-R))/(2*R)*H,q=mkPartAt(p0.sp,Math.max(12,Math.min(W-12,X)),Math.max(12,Math.min(H-12,Y)));
+    q.col=p0.col;q.rot=p0.rot;q.ph=p0.ph;q.s=p0.s;q.ch=p0.ch;return q});
+  D.fill(0);applyPlay()}
 function leavePlay(){
+  playKeep=snapPlay();
   fieldReset();
   if(mixSys){unpackSys(mixSys);mixSys=null}
   texSrc=pcv;texDirty=true;D.fill(0)}
@@ -472,7 +491,7 @@ cv.addEventListener('pointerdown',e=>{
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const[x,y]=pos(e),touch=e.pointerType==='touch';
   const f={id:e.pointerId,x,y,sx:x,sy:y,px:x,py:y,vx:0,vy:0,moved:0,state:'idle',depth:0,touch,rf:(touch?24:18)*PSC*(mode==='play'?Math.max(.55,Math.min(1,.75/viewScale(cv.getBoundingClientRect()))):1),grab:null,sn:0};
-  f.t0=performance.now();f.force=forceOf(e);f.dp=e.pressure;f.dw=Math.max(e.width||0,e.height||0);fingers.set(e.pointerId,f);popAt(x,y);
+  f.seed=Math.random()*200;f.t0=performance.now();f.force=forceOf(e);f.dp=e.pressure;f.dw=Math.max(e.width||0,e.height||0);fingers.set(e.pointerId,f);popAt(x,y);
   if(mode==='mix'){f.state='stir';refreshAvg()}
   else if(onSlime(x,y)){f.state='press';sfx.press()}
   else f.state='idle'});
@@ -496,7 +515,7 @@ function endF(e){
   if(f.grab){for(const q of f.grab){pin[q.i]=-1;vx[q.i]=f.vx*4;vy[q.i]=f.vy*4}}
 
   if(mode==='play'&&f.state==='press'&&f.moved<=9){pressByForce(f);pressByForce(f)}   // 톡 눌러도 자국이 남음
-  fingers.delete(e.pointerId);if(mode==='mix')refreshAvg()}
+  fingers.delete(e.pointerId);if(mode==='mix')refreshAvg();else dentTick++}
 cv.addEventListener('pointerup',endF);cv.addEventListener('pointercancel',endF);
 cv.addEventListener('pointerleave',()=>hover.on=false);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -530,6 +549,12 @@ const NT=new Float32Array(65536);{let z=12345;for(let i=0;i<65536;i++){z=(z*1103
 function vn(x,y){const xi=Math.floor(x),yi=Math.floor(y);let a=x-xi,b=y-yi;a=a*a*(3-2*a);b=b*b*(3-2*b);
   const x0=xi&255,x1=(xi+1)&255,y0=(yi&255)<<8,y1=((yi+1)&255)<<8;
   return(NT[y0|x0]*(1-a)+NT[y0|x1]*a)*(1-b)+(NT[y1|x0]*(1-a)+NT[y1|x1]*a)*b}
+// 슬라임 결(색이 흐르는 무늬)과 표면 굴곡: 한 번 만들어 두고 슬라임과 함께 움직임
+const WX=new Float32Array(HW*HH),WY=new Float32Array(HW*HH),BX=new Float32Array(HW*HH),BY=new Float32Array(HW*HH),Bu=new Float32Array(HW*HH),Bv=new Float32Array(HW*HH);
+{const amp=22*RS;for(let y=0;y<HH;y++)for(let x=0;x<HW;x++){const i=y*HW+x,X=x/RS,Y=y/RS;
+  WX[i]=((vn(X*.011,Y*.011)-.5)*2+(vn(X*.031+40,Y*.031)-.5)*.7)*amp;WY[i]=((vn(X*.011+80,Y*.011+13)-.5)*2+(vn(X*.031,Y*.031+60)-.5)*.7)*amp;
+  const h=(u,v)=>vn(u*.013+v*.004+7,v*.017+3)+.4*vn(u*.034,v*.03+21);
+  BX[i]=h(X+7,Y)-h(X-7,Y);BY[i]=h(X,Y+7)-h(X,Y-7)}}
 function fieldReset(){for(const a of[fPx,fPy,fEx,fEy,fVx,fVy,fIx,fIy,fUx,fUy])a.fill(0)}
 function bil(a,x,y){
   let gx=x/FG,gy=y/FG;gx=gx<0?0:gx>FW-1.001?FW-1.001:gx;gy=gy<0?0:gy>FH-1.001?FH-1.001:gy;
@@ -543,11 +568,11 @@ function fieldKick(x,y,r,pw){
   for(let i=0;i<FN;i++){const gx=(i%FW)*FG,gy=(i/FW|0)*FG,dx=gx+fUx[i]-x,dy=gy+fUy[i]-y,d=Math.hypot(dx,dy);
     if(d<r&&d>1){const k=(1-d/r)*pw*edgeW(gx,gy);fVx[i]+=dx/d*k;fVy[i]+=dy/d*k}}}
 // 화면에서 누른 그대로(동그랗게) 자국을 남김: 슬라임이 이미 늘어나 있어도 모양이 일그러지지 않음
-function pressStamp(X,Y,r,depth){
+function pressStamp(X,Y,r,depth,seed=1){
   const ext=r*1.45,sx=X-bil(fIx,X,Y),sy=Y-bil(fIy,X,Y),reach=ext*1.7;
   const x0=Math.max(1,(sx-reach)*RS|0),x1=Math.min(HW-2,(sx+reach)*RS|0),y0=Math.max(1,(sy-reach)*RS|0),y1=Math.min(HH-2,(sy+reach)*RS|0);
   for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++){
-    const mx_=xx/RS,my_=yy/RS,d=Math.hypot(mx_+bil(fUx,mx_,my_)-X,my_+bil(fUy,mx_,my_)-Y);if(d>=ext)continue;
+    const mx_=xx/RS,my_=yy/RS,qx=mx_+bil(fUx,mx_,my_)-X,qy=(my_+bil(fUy,mx_,my_)-Y)*.92;let d=Math.hypot(qx,qy);if(d>0)d*=1+(vn(qx/d*1.4+seed,qy/d*1.4+seed*1.7)-.5)*.34;if(d>=ext)continue;
     const i=yy*HW+xx;
     if(d<r){const u=d/r,tg=-depth*.8*(1-u*u)*(1-u*u*.35);if(tg<D[i])D[i]+=(tg-D[i])*.45}
     else{const u=(d-r)/(ext-r),tg=depth*.14*Math.sin(Math.PI*u);if(tg>D[i]&&D[i]>=0)D[i]+=(tg-D[i])*.3}}}
@@ -584,7 +609,7 @@ function dbgShow(f,sk,k){
   dbgEl.textContent=`press ${f.dp!==undefined?f.dp.toFixed(2):'-'}  size ${f.dw!==undefined?f.dw.toFixed(1):'-'}\nshake ${sk===null?'-':sk.toFixed(2)}  motion ${shakes.length}\n=> ${Math.round(k*100)}%`}
 function pressByForce(f){
   const sk=f.touch?shakeForce(f.t0):null,fc=f.force===undefined?null:f.force,k=fc===null&&sk===null?.35:Math.max(fc||0,sk||0);dbgShow(f,sk,k);   // 아무 값도 없으면(마우스) 중간 크기
-  pressStamp(f.x,f.y,f.rf*(.85+1.25*k),.6+.6*k)}
+  pressStamp(f.x,f.y,f.rf*(.85+1.25*k),.6+.6*k,f.seed)}
 function fieldStep(dt){
   const FM=FAM[BASE().m]||FAM.white,st=cur.stiff;
   const keep=Math.max(.82,Math.min(.97,.82+.07*FM.damp+st*.05));   // 끈 만큼 중 그대로 남는 비율 (버터는 많이, 젤리는 적게)
@@ -627,8 +652,11 @@ function warpMaps(){
     if(sx<0)sx=-sx;if(sx>HW-1.001)sx=2*(HW-1.001)-sx;if(sy<0)sy=-sy;if(sy>HH-1.001)sy=2*(HH-1.001)-sy;
     const x0=sx|0,y0=sy|0,a=sx-x0,b=sy-y0,j=y0*HW+x0,w0=(1-a)*(1-b),w1=a*(1-b),w2=(1-a)*b,w3=a*b;
     Dw[i]=D[j]*w0+D[j+1]*w1+D[j+HW]*w2+D[j+HW+1]*w3;
-    const q=j*4,q2=q+HW*4,o=i*4;
-    for(let c=0;c<3;c++)Tw[o+c]=T[q+c]*w0+T[q+4+c]*w1+T[q2+c]*w2+T[q2+4+c]*w3;
+    const o=i*4;
+    Bu[i]=BX[j]*w0+BX[j+1]*w1+BX[j+HW]*w2+BX[j+HW+1]*w3;Bv[i]=BY[j]*w0+BY[j+1]*w1+BY[j+HW]*w2+BY[j+HW+1]*w3;
+    {let tx=sx+WX[j],ty=sy+WY[j];tx=tx<0?0:tx>HW-1.001?HW-1.001:tx;ty=ty<0?0:ty>HH-1.001?HH-1.001:ty;
+     const u0=tx|0,v0=ty|0,e=tx-u0,g=ty-v0,q_=(v0*HW+u0)*4,q3=q_+HW*4;
+     for(let c=0;c<3;c++)Tw[o+c]=(T[q_+c]*(1-e)+T[q_+4+c]*e)*(1-g)+(T[q3+c]*(1-e)+T[q3+4+c]*e)*g}
     Mu[i]=sx;Mv[i]=sy}}
   blurD();blurD()}
 function blurD(){
@@ -660,7 +688,7 @@ function update(dt){
     for(let i=0;i<D.length;i++)D[i]*=.8;
     if(resetT<=0){for(let i=0;i<n;i++){px[i]=hx[i];py[i]=hy[i]}D.fill(0)}}
   // 자국은 오래 남고 천천히 풀림
-  const st=cur.stiff,dr=mode==='mix'?3:(st<.3?.1:st<.6?.04:.012),dk=Math.max(0,1-dr*dt);
+  const st=cur.stiff,dr=mode==='mix'?3:.004,dk=Math.max(0,1-dr*dt);
   if(dk<1)for(let i=0;i<D.length;i++)D[i]*=dk;
   // 방울
   for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.vy+=1500*dt;d.y+=d.vy*dt;
@@ -767,7 +795,7 @@ function renderSlime(){
   for(let l=0;l<nl;l++){const r=LRT[l];if(LL[l]&&r>1.2){mkc.lineWidth=Math.max(5*PSC,r0c*2/Math.pow(r,1.1))*RS;mkc.beginPath();mkc.moveTo(px[LA[l]]*RS,py[LA[l]]*RS);mkc.lineTo(px[LB[l]]*RS,py[LB[l]]*RS);mkc.stroke()}}
   }
   // 2) 부드럽게 만들기
-  blc.clearRect(0,0,HW,HH);if(FILT)blc.filter='blur(2px)';blc.drawImage(mk,0,0);if(FILT)blc.filter='none';
+  blc.clearRect(0,0,HW,HH);if(FILT)blc.filter='blur(3px)';blc.drawImage(mk,0,0);if(FILT)blc.filter='none';
   dmc.clearRect(0,0,DW,DH);if(FILT)dmc.filter='blur('+(BASE().hmode==='bubble'?7:4)+'px)';dmc.drawImage(mk,0,0,DW,DH);if(FILT)dmc.filter='none';
   const A=blc.getImageData(0,0,HW,HH).data,Dm=dmc.getImageData(0,0,DW,DH).data;
   for(let i=0;i<DW*DH;i++)dh[i]=Dm[i*4+3]/255;
@@ -788,9 +816,9 @@ function renderSlime(){
     const fxx=x*sx,fyy=y*sy,x0=fxx|0,y0=fyy|0,tx_=fxx-x0,ty_=fyy-y0,j=y0*DW+x0;
     const gxD=(dgx[j]*(1-tx_)+dgx[j+1]*tx_)*(1-ty_)+(dgx[j+DW]*(1-tx_)+dgx[j+DW+1]*tx_)*ty_;
     const gyD=(dgy[j]*(1-tx_)+dgy[j+1]*tx_)*(1-ty_)+(dgy[j+DW]*(1-tx_)+dgy[j+DW+1]*tx_)*ty_;
-    const ds_=warp?13:34,dnx=-(DD[i+1]-DD[i-1])*.5*ds_,dny=-(DD[i+HW]-DD[i-HW])*.5*ds_;let nx=-(gxF*(B3?3.2:2.1)+gxD*DS*ek),ny=-(gyF*(B3?3.2:2.1)+gyD*DS*ek);
+    const ds_=warp?11.5:34,dnx=-(DD[i+1]-DD[i-1])*.5*ds_,dny=-(DD[i+HW]-DD[i-HW])*.5*ds_;let nx=-(gxF*(B3?3.2:2.1)+gxD*DS*ek),ny=-(gyF*(B3?3.2:2.1)+gyD*DS*ek);
     const mu=warp?Mu[i]:x,mv=warp?Mv[i]:y;
-    if(PSC>1){nx+=Math.sin(mu*.045+mv*.02)*.06;ny+=Math.cos(mv*.04-mu*.025)*.06}
+    if(PSC>1){nx-=Bu[i]*.85;ny-=Bv[i]*.85}
     if(PSC>1&&id==='metal'){nx+=Math.sin(mu*.012+mv*.008)*.27;ny+=Math.cos(mv*.011-mu*.007)*.27}   // 만지기에서 메탈이 납작하고 진하게 보이지 않도록 넓은 빛 번짐
     if(id==='cloud'){const ct=mat.tex;
       if(ct==='puff'){nx+=Math.sin(mu*.33+mv*.17)*.2+Math.sin(mv*.5)*.1;ny+=Math.cos(mu*.21-mv*.31)*.2}
@@ -841,7 +869,8 @@ function renderSlime(){
     let R_=r*shade,G_=g*shade,B_=b*shade;
     if(FF.emit){const em=FF.emit*(.65+.35*Math.sin(t*2.2))*NZ*NZ*.55;R_+=(255-R_)*em;G_+=(255-G_)*em;B_+=(255-B_)*em}   // 야광: 숨 쉬듯 빛남
     if(FF.shimmer){const tw=Math.sin(x*.9+y*1.3+t*3)*Math.sin(x*1.7-y*.8+t*2.3);if(tw>.94){const gv=(tw-.94)/.06*70;R_+=gv;G_+=gv;B_+=gv}}   // 홀로그램: 반짝이는 점
-    const hd=Math.max(0,SX*Hx+SY*Hy+SZ*Hz),sp=(Math.pow(hd,52)*shine*1.15+Math.pow(hd,9)*shine*.12)*FF.spec+Math.pow(1-NZ,2)*FF.rim*.4*shine+(B3?Math.pow(hd,40)*.9+Math.pow(1-NZ,2.2)*.5:0);   // 비눗방울: 반짝임·가장자리 빛 강화
+    const hd=Math.max(0,SX*Hx+SY*Hy+SZ*Hz);let sp=(Math.pow(hd,52)*shine*1.15+Math.pow(hd,9)*shine*.12)*FF.spec+Math.pow(1-NZ,2)*FF.rim*.4*shine+(B3?Math.pow(hd,40)*.9+Math.pow(1-NZ,2.2)*.5:0);   // 비눗방울: 반짝임·가장자리 빛 강화
+    if(warp){const wet=id==='cloud'||id==='butter'||mat.powder?.05:.24;sp+=Math.pow(hd,26)*wet}   // 젖은 듯한 광택
     o[q]=R_>255?255:R_;o[q+1]=G_>255?255:G_;o[q+2]=B_>255?255:B_;
     const mxc=Math.max(r,g,b),mnc=Math.min(r,g,b),sat=(mxc-mnc)/(mxc+1),ba=mat.alpha+(1-mat.alpha)*Math.min(1,sat*1.8)*(mat.glass?.4:.85);
     let glassVis=1;
@@ -885,12 +914,12 @@ function setMode(m){
   else if(m==='mix'&&mode==='play'){fingers.forEach(f=>{if(f.grab)for(const q of f.grab)pin[q.i]=-1});fingers.clear();leavePlay()}
   mode=m;fingers.forEach(f=>{if(f.grab)for(const q of f.grab)pin[q.i]=-1});fingers.clear();
   document.body.classList.toggle('play',m==='play');$('#mMix').className=m==='mix'?'on':'';$('#mPlay').className=m==='play'?'on':'';cv.className=m==='mix'?'stir':'';
-  $('#hint').textContent=m==='mix'?'드래그해서 주걱으로 저어요. 색·파츠·활성제는 오른쪽에서 넣어요.':'눌러서 자국을 남기고, 잡아당겨 늘려 보세요. 폰에서는 손가락으로 직접 만져요.'}
+  $('#hint').textContent=m==='mix'?'드래그해서 주걱으로 저어요. 색·파츠·활성제는 메뉴에서 넣어요.':'눌러서 자국을 남기고, 잡아당겨 늘려 보세요. 폰에서는 손가락으로 직접 만져요.'}
 function smoothReset(){
   if(mode!=='play'){toast('만지기 화면에서 쓰는 버튼이에요');return}
-  fingers.forEach(f=>{if(f.grab)for(const q of f.grab)pin[q.i]=-1});fingers.clear();if(hx0){hx.set(hx0);hy.set(hy0)}resetT=.55;sfx.reset();toast('매끈하게 펴졌어요')}
+  fingers.forEach(f=>{if(f.grab)for(const q of f.grab)pin[q.i]=-1});fingers.clear();if(hx0){hx.set(hx0);hy.set(hy0)}playKeep=null;dentTick++;resetT=.55;sfx.reset();toast('매끈하게 펴졌어요')}
 function newBowl(){
-  bowlId++;mixSys=null;texSrc=pcv;buildSlime();cur.stiff=0;cur.mix=0;parts=[];drops=[];D.fill(0);fingers.clear();resetPcv()}
+  bowlId++;playKeep=null;mixSys=null;texSrc=pcv;buildSlime();cur.stiff=0;cur.mix=0;parts=[];drops=[];D.fill(0);fingers.clear();resetPcv()}
 function doRestart(){
   cur.base='clear0';cur.pig='#f07cae';newBowl();resetT=0;shopFilter='all';
   setMode('mix');tab='base';renderTabs();renderPanel();$('#opts').scrollTop=0;sfx.plop();toast('처음부터 다시 시작해요')}
@@ -929,7 +958,7 @@ function shopView(o,title,items,pfx,isSel,pv,use,note){
     c.insertAdjacentHTML('beforeend',`<span class="tx"><b>${it.name}</b><i>${isSel(it)?'사용 중':ow?(TESTMODE&&it.price&&!S.owned[pfx+it.id]?'테스트 무료':it.price?'구매함':'기본 제공'):`코인 ${it.price}`}</i></span>`);
     c.onclick=()=>use(it);grid.appendChild(c);shown++});
   if(!shown)d.appendChild(el('p','note','해당하는 항목이 없어요.'));
-  d.appendChild(el('p','note',note));o.appendChild(d)}
+  o.appendChild(d)}
 function renderPanel(){
   const o=$('#opts');o.innerHTML='';
   if(tab==='base')shopView(o,'풀',BASES,'b:',b=>cur.base===b.id,basePv,b=>{
@@ -937,7 +966,7 @@ function renderPanel(){
     cur.base=b.id;sfx.pop();const sc=$('#opts').scrollTop;renderPanel();$('#opts').scrollTop=sc},
     '좋은 풀일수록 비싸요. 한 번 사면 계속 쓸 수 있어요. 풀을 바꿔도 지금 색은 유지돼요.');
   if(tab==='color'){
-    const d=el('div','','<h3>색소</h3><div class="sw"></div><button class="btn acc wide" id="d1">한 방울 떨어뜨리기</button><button class="btn sec wide" id="d3">세 방울</button><p class="note">떨어뜨린 뒤 &lsquo;섞기&rsquo; 탭이나 볼 위에서 주걱으로 저어 보세요. 여러 색을 넣고 저으면 새 색이 나와요. (파랑 + 분홍 = 보라)</p>');
+    const d=el('div','','<h3>색소</h3><div class="sw"></div><button class="btn acc wide" id="d1">한 방울 떨어뜨리기</button><button class="btn sec wide" id="d3">세 방울</button>');
     const sw=d.querySelector('.sw');
     PIG.forEach(([c,nm])=>{const b=el('b',cur.pig===c?'on':'');b.style.background=c;b.title=nm;b.onclick=()=>{cur.pig=c;sfx.pop();renderPanel()};sw.appendChild(b)});
     const i=el('input');i.type='color';i.value=cur.pig;i.title='직접 고르기';i.oninput=()=>{cur.pig=i.value};i.onchange=()=>renderPanel();sw.appendChild(i);
@@ -948,16 +977,16 @@ function renderPanel(){
   if(tab==='mix'){
     const d=el('div','',`<h3>점도</h3><div class="rg"><i id="gauge"></i></div><div class="rl"><span>질척</span><span>말랑</span><span>쫀득</span><span>단단</span><span>딱딱</span></div>
     <button class="btn wide" id="act">활성제(붕사액) 한 방울</button><button class="btn sec wide" id="lot">로션 한 방울 · 부드럽게</button>
-    <p class="note">활성제를 넣을수록 단단해져요. 너무 묽으면 질척하게 늘어지고, 너무 단단하면 뚝 끊겨요. 주걱으로 충분히 저어 주세요. (섞임 ${Math.round(cur.mix*100)}%)</p>
+    
     <button class="btn acc wide" id="done">완성 · 만져보기</button>`);
     o.appendChild(d);d.querySelector('#act').onclick=()=>dropLiquid('act');d.querySelector('#lot').onclick=()=>dropLiquid('lot');
     d.querySelector('#done').onclick=()=>{fullScreen(true);setMode('play');toast(cur.mix<.4?'아직 덜 섞였지만 만져 볼까요?':'다 됐어요. 눌러 보고 늘려 보세요')}}
   if(tab==='order'){
     if(!order)newOrder();
-    const d=el('div','',`<h3>손님 주문</h3><div class="order"><small>${order.who} 님</small><br><b>"${order.text}"</b><br><small>보상 최대 20코인 (점수에 따라 달라요)</small></div><button class="btn acc wide" id="sub">이 슬라임 제출하기</button><button class="btn sec wide" id="skip">다른 손님 부르기</button><p class="note">색이 비슷할수록, 주문한 파츠가 있을수록, 점도가 맞을수록, 잘 섞을수록 점수가 높아요. 제출하면 슬라임은 손님이 가져가요.</p>`);
+    const d=el('div','',`<h3>손님 주문</h3><div class="order"><small>${order.who} 님</small><br><b>"${order.text}"</b><br><small>보상 최대 20코인 (점수에 따라 달라요)</small></div><button class="btn acc wide" id="sub">이 슬라임 제출하기</button><button class="btn sec wide" id="skip">다른 손님 부르기</button>`);
     o.appendChild(d);d.querySelector('#sub').onclick=submitOrder;const sk=d.querySelector('#skip');sk.onclick=()=>{if(sk._a){newOrder();renderPanel();return}sk._a=1;sk.textContent='한 번 더 누르면 다른 손님';setTimeout(()=>{if(sk.isConnected){sk._a=0;sk.textContent='다른 손님 부르기'}},3500)}}
   if(tab==='set'){
-    const d=el('div','','<h3>배경</h3><div class="grid"></div><h3>만질 때 배경색</h3><div class="tg" id="tgWhite" role="switch"><div><b>만질 때만 배경색 흰색</b><small>만지기 화면에서 뒤 배경을 흰색으로 보여줘요</small></div><span class="sw_"><i></i></span></div><h3>소리</h3><button class="btn sec wide" id="snd"></button><h3>기록</h3><button class="btn sec wide" id="wipe">모든 기록 지우고 0코인부터 다시 시작</button><p class="note">배경은 자동으로 저장돼요.</p>');
+    const d=el('div','','<h3>배경</h3><div class="grid"></div><h3>만질 때 배경색</h3><div class="tg" id="tgWhite" role="switch"><div><b>만질 때만 배경색 흰색</b><small>만지기 화면에서 뒤 배경을 흰색으로 보여줘요</small></div><span class="sw_"><i></i></span></div><h3>소리</h3><button class="btn sec wide" id="snd"></button><h3>기록</h3><button class="btn sec wide" id="wipe">모든 기록 지우고 0코인부터 다시 시작</button>');
     BGS.forEach(([id,nm,css])=>{const e=el('button','it'+((S.bg||'mat')===id?' on':''),`<span class="pv" style="background:${css}"></span><span>${nm}</span>`);e.onclick=()=>{S.bg=id;buildMat(id);saveS();sfx.pop();renderPanel()};d.querySelector('.grid').appendChild(e)});
     const tg=d.querySelector('#tgWhite'),twOn=S.whitePlay!==false;tg.classList.toggle('on',twOn);tg.setAttribute('aria-checked',twOn);tg.onclick=()=>{S.whitePlay=!(S.whitePlay!==false);saveS();sfx.pop();const sc=$('#opts').scrollTop;renderPanel();$('#opts').scrollTop=sc};
     const wp=d.querySelector('#wipe');wp.onclick=()=>{if(!wp._a){wp._a=1;wp.textContent='정말 지울까요? 한 번 더 누르세요';setTimeout(()=>{if(wp.isConnected){wp._a=0;wp.textContent='모든 기록 지우고 0코인부터 다시 시작'}},3500);return}
@@ -966,7 +995,7 @@ function renderPanel(){
     o.appendChild(d)}
   if(tab==='jar'){
     const cb=BULBS.find(b=>b.id===(S.bulb||'g0'))||BULBS[0];
-    const d=el('div','',`<h3>내 슬라임 보관함</h3><button class="btn wide" id="sv">지금 슬라임 전구에 담기 · 불빛 ${cb.name}</button><div class="jars"></div><p class="note">최대 12개까지 보관할 수 있어요. 아래에서 불빛 단계를 사서 고르면 그 단계로 담겨요.</p>`);
+    const d=el('div','',`<h3>내 슬라임 보관함</h3><button class="btn wide" id="sv">지금 슬라임 전구에 담기 · 불빛 ${cb.name}</button><div class="jars"></div>`);
     const g=d.querySelector('.jars');
     S.jars.forEach((j,i)=>{const e=el('div','jar',`<canvas width="200" height="240"></canvas><div>${j.n}</div>`);const im=new Image();im.onload=()=>drawBulb(e.querySelector('canvas'),im,j.g||0);im.src=j.img;const x=el('button','','✕');x.onclick=()=>{S.jars.splice(i,1);saveS();renderPanel()};e.appendChild(x);g.appendChild(e)});
     o.appendChild(d);d.querySelector('#sv').onclick=saveJar;
@@ -1063,24 +1092,24 @@ function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+
 function attLabel(){const b=$('#att');if(!CANSAVE){b.textContent='테스트 화면 · 출석 불가';b.style.opacity='.55';b.style.cursor='default';return}if(S.lastAtt===today()){b.textContent='오늘 출석 완료';b.style.opacity='.55';b.style.cursor='default'}else{b.textContent='출석 체크 +5';b.style.opacity='1';b.style.cursor='pointer'}}
 $('#att').onclick=()=>{if(!CANSAVE){toast('이 화면은 저장이 안 돼요. 슬라임-열기.command로 열어 주세요');return}if(S.lastAtt===today()){toast('오늘은 이미 출석했어요');return}S.lastAtt=today();S.coins+=5;saveS();attLabel();sfx.coin();toast('출석 완료 · +5코인')};
 attLabel();if(!CANSAVE)setTimeout(()=>toast('테스트 화면이에요 · 풀·파츠·전구 불빛 전부 사용 가능 (저장 안 됨)'),600);
-$('#bSet').onclick=()=>{tab='set';renderTabs();renderPanel()};
 $('#bReset').onclick=smoothReset;$('#bRedo').onclick=restart;
 
 /* ---------- 만들던 슬라임 저장 / 복원 (새로고침해도 그대로) ---------- */
 let texTick=0,lastSig='';
 function saveWork(force){
+  if(restoring)return;
   const mp=mixSys?mixSys.parts:parts,ar=mixSys?mixSys:{px,py};
-  const sig=[cur.base,cur.stiff.toFixed(3),cur.mix.toFixed(3),cur.pig,mp.length,texTick,mode,$('#name').value].join('|');
+  const sig=[cur.base,cur.stiff.toFixed(3),cur.mix.toFixed(3),cur.pig,mp.length,texTick,mode,dentTick,$('#name').value].join('|');
   if(!force&&sig===lastSig)return;lastSig=sig;
   const t=document.createElement('canvas');t.width=HW;t.height=HH;t.getContext('2d').drawImage(pcv,0,0,HW,HH);
-  S.work={cur:{base:cur.base,stiff:cur.stiff,mix:cur.mix,pig:cur.pig},mode,name:$('#name').value,tex:t.toDataURL('image/jpeg',.88),
+  S.work={cur:{base:cur.base,stiff:cur.stiff,mix:cur.mix,pig:cur.pig},mode,name:$('#name').value,tex:t.toDataURL('image/jpeg',.88),play:packPlay(mode==='play'?snapPlay():playKeep),
     parts:mp.map(p=>({id:p.sp.id,x:Math.round(ar.px[p.k]+p.ox),y:Math.round(ar.py[p.k]+p.oy),c:p.col,r:+p.rot.toFixed(2),f:+p.ph.toFixed(2),s:+p.s.toFixed(1),h:p.ch||null}))};
   saveS()}
 function restoreWork(){
   const w=S.work;if(!w)return;
-  Object.assign(cur,w.cur);if(w.name)$('#name').value=w.name;
+  Object.assign(cur,w.cur);playKeep=unpackPlay(w.play);restoring=true;if(w.name)$('#name').value=w.name;
   for(const q of w.parts||[]){const sp=ADDINS.find(a=>a.id===q.id);if(!sp)continue;const p=mkPartAt(sp,q.x,q.y,true);p.col=q.c;p.rot=q.r;p.ph=q.f;p.s=q.s;if(q.h)p.ch=q.h;parts.push(p)}
-  const im=new Image();im.onload=()=>{pctx.drawImage(im,0,0,W,H);texDirty=true;refreshAvg();if(w.mode==='play')setMode('play')};im.src=w.tex}
+  const im=new Image();im.onerror=()=>{restoring=false};im.onload=()=>{restoring=false;pctx.drawImage(im,0,0,W,H);texDirty=true;refreshAvg();if(w.mode==='play')setMode('play')};im.src=w.tex}
 setInterval(()=>saveWork(),2000);
 addEventListener('pagehide',()=>saveWork(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWork(true)});
 
