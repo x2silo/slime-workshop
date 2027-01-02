@@ -535,9 +535,9 @@ function mixDrag(x0,y0,x1,y1){
   const dist=Math.hypot(x1-x0,y1-y0);if(dist<1)return;
   let c;try{c=pctx.getImageData(x0-4,y0-4,8,8).data}catch(e){return}
   let r=0,g=0,b=0;for(let i=0;i<c.length;i+=4){r+=c[i];g+=c[i+1];b+=c[i+2]}const m=c.length/4;r=r/m|0;g=g/m|0;b=b/m|0;
-  const steps=Math.max(1,Math.ceil(dist/8));
-  for(let s=1;s<=steps;s++){const q=s/steps,x=x0+(x1-x0)*q,y=y0+(y1-y0)*q;const gr=pctx.createRadialGradient(x,y,0,x,y,30);gr.addColorStop(0,`rgba(${r},${g},${b},.6)`);gr.addColorStop(1,`rgba(${r},${g},${b},0)`);pctx.fillStyle=gr;pctx.beginPath();pctx.arc(x,y,30,0,7);pctx.fill()}
-  pctx.globalAlpha=Math.min(.1,dist*.0015);pctx.fillStyle=avgCss;pctx.fillRect(0,0,W,H);pctx.globalAlpha=1;texDirty=true;texTick++;
+  const steps=Math.max(1,Math.ceil(dist/8)),noBlend=BASE().hmode==='bubble';   // 비눗방울 풀은 색이 섞이지 않고 넣은 자리에 그대로
+  if(!noBlend){for(let s=1;s<=steps;s++){const q=s/steps,x=x0+(x1-x0)*q,y=y0+(y1-y0)*q;const gr=pctx.createRadialGradient(x,y,0,x,y,30);gr.addColorStop(0,`rgba(${r},${g},${b},.6)`);gr.addColorStop(1,`rgba(${r},${g},${b},0)`);pctx.fillStyle=gr;pctx.beginPath();pctx.arc(x,y,30,0,7);pctx.fill()}
+  pctx.globalAlpha=Math.min(.1,dist*.0015);pctx.fillStyle=avgCss;pctx.fillRect(0,0,W,H);pctx.globalAlpha=1;texDirty=true;texTick++}
   if(++mixEvt%25===0)refreshAvg();
   const dx=x1-x0,dy=y1-y0;
   for(let i=0;i<n;i++){const d=Math.hypot(px[i]-x1,py[i]-y1);if(d<46&&pin[i]<0){const k=(1-d/46)*.35;px[i]+=dx*k;py[i]+=dy*k}}
@@ -1100,7 +1100,7 @@ $('#mute').onclick=()=>{S.mute=!S.mute;muteLabel();saveS()};muteLabel();
 $('#rand').onclick=()=>{
   const ob=BASES.filter(b=>owned('b:',b));cur.base=ob[Math.random()*ob.length|0].id;newBowl();setMode('mix');
   for(let i=0;i<3;i++)paintDrop(CX+(Math.random()-.5)*160,CY+(Math.random()-.5)*160,PIG[Math.random()*PIG.length|0][0]);
-  refreshAvg();pctx.globalAlpha=.7;pctx.fillStyle=avgCss;pctx.fillRect(0,0,W,H);pctx.globalAlpha=1;texDirty=true;refreshAvg();
+  refreshAvg();if(BASE().hmode!=='bubble'){pctx.globalAlpha=.7;pctx.fillStyle=avgCss;pctx.fillRect(0,0,W,H);pctx.globalAlpha=1}texDirty=true;refreshAvg();
   const oa=ADDINS.filter(a=>owned('p:',a));for(let k=0;k<2;k++){const a=oa[Math.random()*oa.length|0];for(let i=0;i<a.n;i++)parts.push(mkPart(a,true))}
   cur.stiff=.35+Math.random()*.25;cur.mix=.8;sfx.pop();toast('랜덤 레시피로 만들었어요');renderPanel()};
 function fullScreen(on){   // 지원되는 폰·컴퓨터에서는 주소창까지 가림 (아이폰은 지원하지 않아 화면 안에서만 꽉 참)
