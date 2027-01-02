@@ -1136,6 +1136,19 @@ loadOrder();newBowl();restoreWork();setMode('mix');renderTabs();renderPanel();
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
+
+/* ---------- 새 버전 알림 ---------- */
+(()=>{if(!location.protocol.startsWith('http'))return;
+  const sig=d=>[...d.querySelectorAll('style,script')].map(e=>e.textContent).join('\n').replace(/\r/g,'');
+  const mine=sig(document);let bar=null,busy=false;   // 지금 열려 있는 게임의 코드
+  async function check(){if(bar||busy||document.hidden)return;busy=true;
+    try{const r=await fetch(location.href,{cache:'no-cache'});
+      if(r.ok){const now=sig(new DOMParser().parseFromString(await r.text(),'text/html'));
+        if(now.includes('새 버전 알림')&&now!==mine){bar=document.createElement('button');bar.id='newVer';bar.textContent='새 버전이 나왔어요 · 새로고침';
+          bar.style.cssText='position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;white-space:nowrap;padding:12px 18px;border:0;border-radius:999px;background:#2b2a31;color:#fff;font:inherit;font-size:18px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer';
+          bar.onclick=()=>{saveS();location.reload()};document.body.appendChild(bar)}}}catch(e){}
+    busy=false}
+  setTimeout(check,3000);setInterval(check,180000);document.addEventListener('visibilitychange',check)})();
 </script>
 </body>
 </html>
