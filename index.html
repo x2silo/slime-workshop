@@ -104,6 +104,8 @@ body.play #hud,body.play #hint,body.play #bRedo,body.play #panel,body.play #toas
 body.play #modes{top:calc(12px + env(safe-area-inset-top));right:12px}
 body.play #foot{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:30;background:none;border:0;padding:0}   /* 아래쪽은 폰 화면 밖으로 밀릴 수 있어 위에 둠 */
 body.play #bReset{background:#fffd;padding:9px 18px}
+.card.arm{background:#fff1ea!important;border-color:#d9603b!important;box-shadow:0 0 0 2px #d9603b}
+.card.arm .tx i{color:#c24a26!important}
 </style>
 </head>
 <body>
@@ -975,7 +977,13 @@ function shopView(o,title,items,pfx,isSel,pv,use,note){
     const c=el('button','card'+(isSel(it)?' on':'')+(ow?'':' lock'));
     const v=pv(it);if(typeof v==='string')c.insertAdjacentHTML('beforeend',v);else c.appendChild(v);
     c.insertAdjacentHTML('beforeend',`<span class="tx"><b>${it.name}</b><i>${isSel(it)?'사용 중':ow?(TESTMODE&&it.price&&!S.owned[pfx+it.id]?'테스트 무료':it.price?'구매함':'기본 제공'):`코인 ${it.price}`}</i></span>`);
-    c.onclick=()=>use(it);grid.appendChild(c);shown++});
+    c.onclick=()=>{
+      if(ow||S.coins<it.price){use(it);return}   // 가진 것은 바로 쓰고, 코인이 모자라면 바로 알려 줌
+      if(c._arm){if(performance.now()-c._arm>350)use(it);return}   // 실수로 두 번 톡톡 쳐서 사지 않게
+      d.querySelectorAll('.card.arm').forEach(x=>x._off());
+      const lb=c.querySelector('.tx i'),was=lb.textContent;c._arm=performance.now();c.classList.add('arm');lb.textContent=`한 번 더 누르면 구매 · ${it.price}코인`;
+      c._off=()=>{c._arm=0;c.classList.remove('arm');lb.textContent=was;clearTimeout(c._tm)};c._tm=setTimeout(c._off,3500)};
+    grid.appendChild(c);shown++});
   if(!shown)d.appendChild(el('p','note','해당하는 항목이 없어요.'));
   o.appendChild(d)}
 function renderPanel(){
